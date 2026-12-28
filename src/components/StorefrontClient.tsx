@@ -1,13 +1,11 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
 import { motion } from "framer-motion";
 import {
   ArrowRight,
   Check,
   HeartHandshake,
-  Lock,
   ShieldCheck,
   Sparkles,
   Tag,
@@ -20,13 +18,16 @@ import {
   PromoBanner,
   ServiceAddon,
   ServicePackage,
+  Testimonial,
 } from "@/types/store";
 import ThreeStudioBackdrop from "./ThreeStudioBackdrop";
 import TmeSeal from "./TmeSeal";
 import Magazine3DFlipbook from "./Magazine3DFlipbook";
+import DeliverySlotEstimator from "./DeliverySlotEstimator";
 import Designs3DGallery from "./Designs3DGallery";
 import RealInstagramShowcase from "./RealInstagramShowcase";
 import KraftEnvelope3D from "./KraftEnvelope3D";
+import ReviewsSection from "./ReviewsSection";
 import Configurator3D from "./Configurator3D";
 
 interface StorefrontClientProps {
@@ -36,6 +37,7 @@ interface StorefrontClientProps {
   packages: ServicePackage[];
   addons: ServiceAddon[];
   coupons: DiscountCoupon[];
+  testimonials: Testimonial[];
 }
 
 export default function StorefrontClient({
@@ -45,6 +47,7 @@ export default function StorefrontClient({
   packages: initialPackages,
   addons: initialAddons,
   coupons: initialCoupons,
+  testimonials: initialTestimonials,
 }: StorefrontClientProps) {
   const [settings, setSettings] = useState(initialSettings);
   const [promoBanner, setPromoBanner] = useState(initialPromoBanner);
@@ -52,6 +55,7 @@ export default function StorefrontClient({
   const [packages, setPackages] = useState(initialPackages);
   const [addons, setAddons] = useState(initialAddons);
   const [coupons, setCoupons] = useState(initialCoupons);
+  const [testimonials, setTestimonials] = useState(initialTestimonials);
 
   const syncLiveStore = useCallback(async () => {
     try {
@@ -66,6 +70,8 @@ export default function StorefrontClient({
       if (Array.isArray(fresh.packages)) setPackages(fresh.packages);
       if (Array.isArray(fresh.addons)) setAddons(fresh.addons);
       if (Array.isArray(fresh.coupons)) setCoupons(fresh.coupons);
+      if (Array.isArray(fresh.testimonials))
+        setTestimonials(fresh.testimonials);
     } catch {
       // Ignore transient offline errors
     }
@@ -180,12 +186,6 @@ export default function StorefrontClient({
             </div>
 
             <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
-              <Link
-                href="/admin"
-                className="hidden sm:inline-flex rounded-full border border-[#E2D1C3] bg-white/90 px-3.5 py-1.5 text-[11px] font-semibold text-[#5E4C50] hover:border-[#5B1924] hover:text-[#5B1924] transition"
-              >
-                Admin
-              </Link>
               <button
                 type="button"
                 onClick={scrollToStudio}
@@ -213,12 +213,6 @@ export default function StorefrontClient({
                 {item.label}
               </a>
             ))}
-            <Link
-              href="/admin"
-              className="shrink-0 rounded-full bg-white border border-[#E2D1C3] px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-[#7D2938]"
-            >
-              Admin
-            </Link>
           </div>
         </nav>
       </header>
@@ -307,6 +301,12 @@ export default function StorefrontClient({
           </motion.div>
         </div>
       </section>
+
+      {/* WEEKLY SLOT URGENCY & INDIA PIN-CODE DELIVERY ESTIMATOR */}
+      <DeliverySlotEstimator
+        settings={settings}
+        onJumpToStudio={scrollToStudio}
+      />
 
       {/* CURATED 3D COVERFLOW & SHELF EDITIONS */}
       <Designs3DGallery
@@ -444,6 +444,9 @@ export default function StorefrontClient({
       {/* INTERACTIVE 3D KRAFT ENVELOPE UNBOXING & 5-STEP PROCESS */}
       <KraftEnvelope3D coverImage={heroDesign?.coverImage} />
 
+      {/* CUSTOMER LOVE NOTES & VERIFIED UNBOXING REVIEWS */}
+      <ReviewsSection testimonials={testimonials} designs={designs} />
+
       {/* LIVE 3D CUSTOM MAGAZINE BUILDER & PRICE/DISCOUNT CALCULATOR */}
       <Configurator3D
         designs={designs}
@@ -517,12 +520,6 @@ export default function StorefrontClient({
               </svg>{" "}
               @{settings.instagramHandle}
             </a>
-            <Link
-              href="/admin"
-              className="inline-flex items-center gap-1.5 rounded-full border border-[#E2D2C5] px-4 py-2 text-[#5D4C50] hover:border-[#5B1924] transition"
-            >
-              <Lock className="w-3.5 h-3.5" /> Studio Admin
-            </Link>
           </div>
         </div>
       </footer>

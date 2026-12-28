@@ -7,9 +7,17 @@ import {
   ChevronLeft,
   ChevronRight,
   Lock,
+  Music,
   RotateCcw,
+  Volume2,
+  VolumeX,
 } from "lucide-react";
 import { MagazineDesign, MagazineSpread } from "@/types/store";
+import {
+  playMemoryChime,
+  playPaperFlipSound,
+  stopMemoryChime,
+} from "@/lib/soundEffects";
 import TmeSeal from "./TmeSeal";
 
 interface Magazine3DFlipbookProps {
@@ -32,7 +40,10 @@ export default function Magazine3DFlipbook({
   showOrbitBadges = false,
 }: Magazine3DFlipbookProps) {
   const [currentSheet, setCurrentSheet] = useState(0);
+  const [soundEnabled, setSoundEnabled] = useState(true);
+  const [playingChime, setPlayingChime] = useState(false);
   const stageRef = useRef<HTMLDivElement | null>(null);
+  const touchStartX = useRef<number | null>(null);
 
   const spreads: MagazineSpread[] =
     design.spreads && design.spreads.length > 0
@@ -94,11 +105,38 @@ export default function Magazine3DFlipbook({
   };
 
   const nextSheet = () => {
+    if (soundEnabled) playPaperFlipSound();
     setCurrentSheet((prev) => (prev < totalSheets ? prev + 1 : 0));
   };
 
   const prevSheet = () => {
+    if (soundEnabled) playPaperFlipSound();
     setCurrentSheet((prev) => (prev > 0 ? prev - 1 : 0));
+  };
+
+  const handleTouchStart = (e: React.TouchEvent) => {
+    touchStartX.current = e.touches[0]?.clientX ?? null;
+  };
+
+  const handleTouchEnd = (e: React.TouchEvent) => {
+    if (touchStartX.current === null) return;
+    const endX = e.changedTouches[0]?.clientX ?? touchStartX.current;
+    const delta = touchStartX.current - endX;
+    if (Math.abs(delta) > 40) {
+      if (delta > 0) nextSheet();
+      else if (currentSheet > 0) prevSheet();
+    }
+    touchStartX.current = null;
+  };
+
+  const toggleChime = () => {
+    if (playingChime) {
+      stopMemoryChime();
+      setPlayingChime(false);
+    } else {
+      setPlayingChime(true);
+      playMemoryChime(() => setPlayingChime(false));
+    }
   };
 
   // Mobile-first dimensions:
@@ -197,6 +235,8 @@ export default function Magazine3DFlipbook({
         ref={stageRef}
         onMouseMove={handleMouseMove}
         onMouseLeave={handleMouseLeave}
+        onTouchStart={handleTouchStart}
+        onTouchEnd={handleTouchEnd}
         className="perspective-stage relative flex items-center justify-center py-3 sm:py-6 px-2 sm:px-10 w-full"
       >
         {/* Soft 3D Ground Studio Shadow */}
@@ -581,11 +621,53 @@ export default function Magazine3DFlipbook({
         {currentSheet > 0 && (
           <button
             type="button"
-            onClick={() => setCurrentSheet(0)}
+            onClick={() => {
+              if (soundEnabled) playPaperFlipSound();
+              setCurrentSheet(0);
+            }}
             className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[#7D2938] hover:bg-[#F5E4E7] transition"
             title="Close to front cover"
           >
             <RotateCcw className="w-3.5 h-3.5" />
+          </button>
+        )}
+
+        <button
+          type="button"
+          onClick={() => setSoundEnabled((v) => !v)}
+          className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition ${
+            soundEnabled
+              ? "text-[#5B1924] bg-[#FAF1F2]"
+              : "text-[#8B787C] hover:bg-[#F5E4E7]"
+          }`}
+          title={
+            soundEnabled
+              ? "Paper-flip sound ON (tap to mute)"
+              : "Enable tactile paper-flip sound"
+          }
+        >
+          {soundEnabled ? (
+            <Volume2 className="w-3.5 h-3.5" />
+          ) : (
+            <VolumeX className="w-3.5 h-3.5" />
+          )}
+        </button>
+
+        {!compact && (
+          <button
+            type="button"
+            onClick={toggleChime}
+            className={`inline-flex h-8 px-2.5 shrink-0 items-center gap-1 rounded-full text-[10px] font-semibold transition ${
+              playingChime
+                ? "bg-[#5B1924] text-white"
+                : "bg-[#FAF3EB] text-[#5B1924] hover:bg-[#F4D6DA]"
+            }`}
+            title="Play nostalgic memory soundtrack chime"
+          >
+            <Music className="w-3 h-3" />
+            <span className="hidden sm:inline">
+              {playingChime ? "Playing ♪" : "Soundtrack"}
+            </span>
           </button>
         )}
       </div>

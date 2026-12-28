@@ -1,6 +1,11 @@
+import { revalidatePath } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
+import {
+  buildNewOrderAlertLines,
+  sendOwnerNotification,
+} from "@/lib/notifications";
 import { readStore, writeStore } from "@/lib/store";
-import { OrderInquiry } from "@/types/store";
+import { CustomerUploadedPhoto, OrderInquiry } from "@/types/store";
 
 export async function POST(req: NextRequest) {
   try {
@@ -67,6 +72,34 @@ export async function POST(req: NextRequest) {
       ? requestedId
       : `TME-${nextNumber}`;
 
+    const uploadedPhotos: CustomerUploadedPhoto[] = Array.isArray(
+      body.uploadedPhotos
+    )
+      ? body.uploadedPhotos
+          .filter((p: CustomerUploadedPhoto) => p && typeof p.url === "string")
+          .slice(0, 50)
+          .map((p: CustomerUploadedPhoto, idx: number) => ({
+            id: p.id || `ph-${Date.now()}-${idx}`,
+            url: String(p.url),
+            name: String(p.name || `photo-${idx + 1}.jpg`),
+            caption: p.caption ? String(p.caption).trim() : undefined,
+            uploadedAt: p.uploadedAt || new Date().toISOString(),
+          }))
+      : [];
+
+    const rawPaymentOption = String(body.paymentOption || "pay_after_dm");
+    const paymentOption: OrderInquiry["paymentOption"] =
+      rawPaymentOption === "slot_advance" || rawPaymentOption === "full_upi"
+        ? rawPaymentOption
+        : "pay_after_dm";
+
+    const paymentDeclaredAmount =
+      paymentOption === "slot_advance"
+        ? store.settings.slotAdvanceAmount
+        : paymentOption === "full_upi"
+        ? finalTotal
+        : 0;
+
     const newOrder: OrderInquiry = {
       id: validCustomId,
       createdAt: new Date().toISOString(),
@@ -75,6 +108,7 @@ export async function POST(req: NextRequest) {
       email: body.email ? String(body.email).trim() : undefined,
       occasion: String(body.occasion || design?.category || "Custom Keepsake"),
       occasionDate: body.occasionDate ? String(body.occasionDate) : undefined,
+      pinCode: body.pinCode ? String(body.pinCode).trim() : undefined,
       designId: design?.id || "custom",
       designTitle: design?.title || "Custom Edition",
       packageId: pkg?.id || "pkg-classic",
@@ -88,7 +122,7 @@ export async function POST(req: NextRequest) {
       customCoverSubtitle:
         String(body.customCoverSubtitle || "").trim() ||
         "VOL. 01 • A LIFETIME OF MEMORIES",
-      coverColor: String(body.coverColor || design?.coverBg || "#5B1924"),
+      coverColor: String(body.coverColor || design?.coverBg || "#8D2A32"),
       selectedAddons,
       keepPrivate:
         Boolean(body.keepPrivate) ||
@@ -100,10 +134,35 @@ export async function POST(req: NextRequest) {
       discountAmount,
       finalTotal,
       status: "new",
+      uploadedPhotos,
+      paymentOption,
+      paymentDeclaredAmount,
+      paymentUtr: body.paymentUtr ? String(body.paymentUtr).trim() : undefined,
+      paymentScreenshotUrl: body.paymentScreenshotUrl
+        ? String(body.paymentScreenshotUrl).trim()
+        : undefined,
+      paymentVerified: false,
+      proofStatus: "not_uploaded",
+      proofPages: [],
+      proofFeedback: [],
+      friendWishes: [],
     };
 
-    store.orders = [newOrder, ...store.orders];
+    store.orders = [
+      newOrder,
+      ...store.orders.filter((existing) => existing.id !== newOrder.id),
+    ];
     await writeStore(store);
+    revalidatePath("/");
+    revalidatePath(`/order/${newOrder.id}`);
+
+    // Trigger non-blocking instant notification to owner (Telegram / Webhook)
+    sendOwnerNotification(
+      store.settings,
+      `New Custom Magazine Order (${newOrder.id})`,
+      buildNewOrderAlertLines(newOrder, req.nextUrl.origin),
+      req.nextUrl.origin
+    ).catch(() => {});
 
     return NextResponse.json({ success: true, order: newOrder });
   } catch (err) {

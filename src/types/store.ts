@@ -12,6 +12,7 @@ export interface MagazineSpread {
 
 export interface MagazineDesign {
   id: string;
+  seoSlug?: string;
   title: string;
   subtitle: string;
   category: string;
@@ -71,12 +72,62 @@ export interface DiscountCoupon {
   active: boolean;
 }
 
+export interface Testimonial {
+  id: string;
+  customerName: string;
+  city: string;
+  occasion: string;
+  editionTitle: string;
+  quote: string;
+  rating: number;
+  privateOrder?: boolean;
+  active: boolean;
+}
+
+export interface CustomerUploadedPhoto {
+  id: string;
+  url: string;
+  name: string;
+  caption?: string;
+  uploadedAt: string;
+}
+
+export interface ProofPageItem {
+  id: string;
+  pageNumber: number;
+  label: string;
+  imageUrl: string;
+}
+
+export interface ProofFeedbackItem {
+  id: string;
+  createdAt: string;
+  author: "client" | "studio";
+  pageNumber?: number;
+  comment: string;
+}
+
+export interface FriendWishItem {
+  id: string;
+  createdAt: string;
+  senderName: string;
+  relation: string;
+  message: string;
+  photoUrl?: string;
+}
+
 export type OrderStatus =
   | "new"
   | "contacted"
   | "designing"
   | "proof_sent"
   | "printed_shipped";
+
+export type ProofApprovalStatus =
+  | "not_uploaded"
+  | "ready_for_review"
+  | "changes_requested"
+  | "approved_for_print";
 
 export interface OrderInquiry {
   id: string;
@@ -86,6 +137,7 @@ export interface OrderInquiry {
   email?: string;
   occasion: string;
   occasionDate?: string;
+  pinCode?: string;
   designId: string;
   designTitle: string;
   packageId: string;
@@ -104,6 +156,29 @@ export interface OrderInquiry {
   discountAmount: number;
   finalTotal: number;
   status: OrderStatus;
+
+  // Direct camera-roll photo uploads
+  uploadedPhotos?: CustomerUploadedPhoto[];
+
+  // UPI booking / payment screenshot verification
+  paymentOption?: "pay_after_dm" | "slot_advance" | "full_upi";
+  paymentDeclaredAmount?: number;
+  paymentUtr?: string;
+  paymentScreenshotUrl?: string;
+  paymentVerified?: boolean;
+
+  // 3D Draft Proofing & Revision Portal
+  proofStatus?: ProofApprovalStatus;
+  proofPages?: ProofPageItem[];
+  proofFeedback?: ProofFeedbackItem[];
+
+  // Viral Group-Gift Friend Wishes Collector
+  friendWishes?: FriendWishItem[];
+
+  // Courier Shipping Info
+  courierName?: string;
+  trackingNumber?: string;
+  trackingUrl?: string;
 }
 
 export interface BrandSettings {
@@ -115,6 +190,23 @@ export interface BrandSettings {
   extraSpreadPrice: number;
   shippingNote: string;
   privacyPromise: string;
+
+  // Urgency & Delivery Estimator
+  weeklySlotsTotal: number;
+  weeklySlotsRemaining: number;
+  batchLabel: string;
+  standardProofDays: number;
+  standardDeliveryDays: number;
+
+  // UPI Checkout Settings
+  upiId: string;
+  upiPayeeName: string;
+  slotAdvanceAmount: number;
+
+  // Instant Owner Alerts (Telegram / Webhook)
+  notificationWebhookUrl: string;
+  telegramBotToken: string;
+  telegramChatId: string;
 }
 
 export interface StoreData {
@@ -124,5 +216,6 @@ export interface StoreData {
   packages: ServicePackage[];
   addons: ServiceAddon[];
   coupons: DiscountCoupon[];
+  testimonials: Testimonial[];
   orders: OrderInquiry[];
 }

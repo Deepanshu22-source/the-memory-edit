@@ -1,19 +1,27 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import {
   ArrowRight,
+  Camera,
   Check,
   Copy,
+  CreditCard,
   ExternalLink,
+  Gift,
+  ImagePlus,
+  Loader2,
   Lock,
   MessageCircle,
   Sparkles,
   Tag,
+  Trash2,
   Wand2,
 } from "lucide-react";
 import {
   BrandSettings,
+  CustomerUploadedPhoto,
   DiscountCoupon,
   MagazineDesign,
   OrderInquiry,
@@ -99,11 +107,27 @@ export default function Configurator3D({
   const [appliedCouponCode, setAppliedCouponCode] = useState("");
   const [couponFeedback, setCouponFeedback] = useState<string | null>(null);
 
+  // Direct camera-roll photo uploads
+  const [uploadedPhotos, setUploadedPhotos] = useState<CustomerUploadedPhoto[]>(
+    []
+  );
+  const [uploadingPhotos, setUploadingPhotos] = useState(false);
+  const [uploadProgressText, setUploadProgressText] = useState("");
+
+  // Optional UPI Slot Booking / Full Payment
+  const [paymentOption, setPaymentOption] = useState<
+    "pay_after_dm" | "slot_advance" | "full_upi"
+  >("pay_after_dm");
+  const [paymentUtr, setPaymentUtr] = useState("");
+  const [paymentScreenshotUrl, setPaymentScreenshotUrl] = useState("");
+  const [uploadingPaymentShot, setUploadingPaymentShot] = useState(false);
+
   // Customer order brief fields
   const [customerName, setCustomerName] = useState("");
   const [phone, setPhone] = useState("");
   const [occasion, setOccasion] = useState("");
   const [occasionDate, setOccasionDate] = useState("");
+  const [pinCode, setPinCode] = useState("");
   const [driveLink, setDriveLink] = useState("");
   const [storyNotes, setStoryNotes] = useState("");
 
@@ -217,6 +241,80 @@ export default function Configurator3D({
     coupons,
   ]);
 
+  const upiDueAmount =
+    paymentOption === "slot_advance"
+      ? settings.slotAdvanceAmount || 499
+      : paymentOption === "full_upi"
+      ? pricing.finalTotal
+      : 0;
+
+  const upiUri = useMemo(() => {
+    if (!settings.upiId || upiDueAmount <= 0) return "";
+    const params = new URLSearchParams({
+      pa: settings.upiId.trim(),
+      pn: settings.upiPayeeName || settings.brandName || "The Memory Edit",
+      am: String(upiDueAmount),
+      cu: "INR",
+      tn: "The Memory Edit Custom Magazine",
+    });
+    return `upi://pay?${params.toString()}`;
+  }, [settings.upiId, settings.upiPayeeName, settings.brandName, upiDueAmount]);
+
+  const handlePhotoBatchUpload = async (files: FileList | null) => {
+    if (!files || files.length === 0) return;
+    const list = Array.from(files).slice(0, 35 - uploadedPhotos.length);
+    if (list.length === 0) return;
+
+    setUploadingPhotos(true);
+    const newlyUploaded: CustomerUploadedPhoto[] = [];
+
+    try {
+      for (let i = 0; i < list.length; i++) {
+        setUploadProgressText(`Uploading photo ${i + 1} of ${list.length}...`);
+        const fd = new FormData();
+        fd.append("file", list[i]);
+        fd.append("folder", "photos");
+        const res = await fetch("/api/upload/client", {
+          method: "POST",
+          body: fd,
+        });
+        const data = await res.json();
+        if (res.ok && data.url) {
+          newlyUploaded.push({
+            id: `ph-${Date.now()}-${i}`,
+            url: data.url,
+            name: data.name || list[i].name,
+            uploadedAt: new Date().toISOString(),
+          });
+        }
+      }
+      setUploadedPhotos((prev) => [...prev, ...newlyUploaded]);
+    } finally {
+      setUploadingPhotos(false);
+      setUploadProgressText("");
+    }
+  };
+
+  const handlePaymentScreenshotUpload = async (file?: File) => {
+    if (!file) return;
+    setUploadingPaymentShot(true);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      fd.append("folder", "payments");
+      const res = await fetch("/api/upload/client", {
+        method: "POST",
+        body: fd,
+      });
+      const data = await res.json();
+      if (res.ok && data.url) {
+        setPaymentScreenshotUrl(data.url);
+      }
+    } finally {
+      setUploadingPaymentShot(false);
+    }
+  };
+
   const handleApplyCoupon = (codeToTry?: string) => {
     const code = (codeToTry ?? couponInput).trim().toUpperCase();
     if (!code) {
@@ -248,6 +346,11 @@ export default function Configurator3D({
   };
 
   const formatShareMessage = (order: OrderInquiry) => {
+    const siteOrigin =
+      typeof window !== "undefined"
+        ? window.location.origin
+        : "https://the-memory-edit.vercel.app";
+
     const colorMatch = COVER_SWATCHES.find(
       (s) => s.hex.toLowerCase() === order.coverColor.toLowerCase()
     );
@@ -257,17 +360,20 @@ export default function Configurator3D({
 
     const lines = [
       `Hi The Memory Edit! 🩷 Here are my custom magazine details from your website:`,
+      `🔗 Order Card, Photos & Tracker: ${siteOrigin}/order/${order.id}`,
       ``,
       `📌 Order Ref: ${order.id}`,
       `👤 Name: ${order.customerName}`,
-      `📱 Phone / WhatsApp: ${order.phone}`,
+      `📱 Phone / WhatsApp: ${order.phone}${
+        order.pinCode ? ` (PIN: ${order.pinCode})` : ""
+      }`,
       `🎉 Occasion: ${order.occasion}${
         order.occasionDate ? ` (Target Date: ${order.occasionDate})` : ""
       }`,
       ``,
       `📖 Edition Style: ${order.designTitle}`,
       `📦 Package: ${order.packageName} — ${order.totalPages} Pages${
-        order.extraPages > 0 ? ` (includes +${order.extraPages} extra pages)` : ""
+        order.extraPages > 0 ? ` (+${order.extraPages} extra pages)` : ""
       }`,
       `🖋️ Cover Title: "${order.customCoverTitle}"`,
       `✨ Cover Subtitle: "${order.customCoverSubtitle}"`,
@@ -288,18 +394,31 @@ export default function Configurator3D({
           )})`
         : "",
       `💰 Estimated Total: ₹${order.finalTotal.toLocaleString("en-IN")}`,
+      order.paymentOption && order.paymentOption !== "pay_after_dm"
+        ? `💳 Payment Mode: ${
+            order.paymentOption === "slot_advance"
+              ? `Slot Advance ₹${order.paymentDeclaredAmount}`
+              : `Full UPI ₹${order.paymentDeclaredAmount}`
+          }${order.paymentUtr ? ` (UTR: ${order.paymentUtr})` : ""}${
+            order.paymentScreenshotUrl ? " [Screenshot Attached on Order Card]" : ""
+          }`
+        : "",
+      order.uploadedPhotos && order.uploadedPhotos.length > 0
+        ? `📸 Direct Uploaded Photos: ${order.uploadedPhotos.length} photos attached on Order Card`
+        : "",
       order.driveLink ? `📂 Google Drive Photos: ${order.driveLink}` : "",
-      order.storyNotes ? `💌 What I Need / Story Details:\n${order.storyNotes}` : "",
+      order.storyNotes
+        ? `💌 What I Need / Story Details:\n${order.storyNotes}`
+        : "",
     ].filter((line, idx, arr) => {
       if (line === "" && arr[idx - 1] === "") return false;
-      return line !== "" || idx === 1 || idx === 6;
+      return line !== "" || idx === 2 || idx === 7;
     });
     return lines.join("\n");
   };
 
   const getInstagramDmUrl = (order: OrderInquiry, fullText: string) => {
     const handle = settings.instagramHandle.replace("@", "").trim();
-    // Pass ref=<OrderID> (officially supported by Meta ig.me) + text param
     return `https://ig.me/m/${handle}?ref=${encodeURIComponent(
       order.id
     )}&text=${encodeURIComponent(fullText)}`;
@@ -316,8 +435,6 @@ export default function Configurator3D({
       return;
     }
 
-    // 1. Build exact order snapshot & copy full details SYNCHRONOUSLY during user tap
-    //    so mobile Safari / Chrome / Instagram In-App Browser never blocks clipboard access!
     const generatedOrderId = `TME-${Math.floor(1000 + Math.random() * 9000)}`;
     const draftOrder: OrderInquiry = {
       id: generatedOrderId,
@@ -326,6 +443,7 @@ export default function Configurator3D({
       phone: trimmedPhone,
       occasion: occasion.trim() || activeDesign?.category || "Custom Keepsake",
       occasionDate: occasionDate || undefined,
+      pinCode: pinCode.trim() || undefined,
       designId: activeDesign?.id || "custom",
       designTitle: activeDesign?.title || "Custom Edition",
       packageId: activePackage?.id || "pkg-classic",
@@ -352,6 +470,11 @@ export default function Configurator3D({
       discountAmount: pricing.discountAmount,
       finalTotal: pricing.finalTotal,
       status: "new",
+      uploadedPhotos,
+      paymentOption,
+      paymentDeclaredAmount: upiDueAmount,
+      paymentUtr: paymentUtr.trim() || undefined,
+      paymentScreenshotUrl: paymentScreenshotUrl || undefined,
     };
 
     const detailedMessage = formatShareMessage(draftOrder);
@@ -360,7 +483,6 @@ export default function Configurator3D({
     setSubmitting(true);
 
     try {
-      // 2. Save order details to website database (/admin Orders) with keepalive
       const res = await fetch("/api/orders", {
         method: "POST",
         keepalive: true,
@@ -371,6 +493,7 @@ export default function Configurator3D({
           phone: trimmedPhone,
           occasion: draftOrder.occasion,
           occasionDate,
+          pinCode: draftOrder.pinCode,
           designId: activeDesign?.id,
           packageId: activePackage?.id,
           extraPages,
@@ -382,30 +505,33 @@ export default function Configurator3D({
           driveLink: draftOrder.driveLink,
           storyNotes: draftOrder.storyNotes,
           couponCode: pricing.matchedCoupon?.code,
+          uploadedPhotos,
+          paymentOption,
+          paymentUtr: draftOrder.paymentUtr,
+          paymentScreenshotUrl: draftOrder.paymentScreenshotUrl,
         }),
       });
 
       const data = await res.json();
-      const savedOrder: OrderInquiry = res.ok && data.order ? data.order : draftOrder;
+      const savedOrder: OrderInquiry =
+        res.ok && data.order ? data.order : draftOrder;
       const finalDmMessage = formatShareMessage(savedOrder);
       copyTextSynchronously(finalDmMessage);
 
       setConfirmedOrder(savedOrder);
       setRedirectingToIg(true);
 
-      // 3. Automatically redirect straight into @the.memoryedit.in Instagram DM!
       const igDmUrl = getInstagramDmUrl(savedOrder, finalDmMessage);
       setTimeout(() => {
         window.location.href = igDmUrl;
-      }, 1200);
+      }, 1300);
     } catch {
-      // Even on transient network hiccup, still let user jump straight to Instagram DM with copied details
       setConfirmedOrder(draftOrder);
       setRedirectingToIg(true);
       const igDmUrl = getInstagramDmUrl(draftOrder, detailedMessage);
       setTimeout(() => {
         window.location.href = igDmUrl;
-      }, 1200);
+      }, 1300);
     } finally {
       setSubmitting(false);
     }
@@ -432,13 +558,13 @@ export default function Configurator3D({
               Opening @{settings.instagramHandle} DM…
             </h3>
             <p className="text-xs sm:text-sm text-[#57464A] leading-relaxed">
-              All your custom magazine details &amp; requirements are{" "}
+              Your order link, uploaded photos &amp; custom brief are{" "}
               <strong className="text-[#5B1924]">
                 saved and copied to your clipboard
               </strong>
-              . As soon as Instagram DM opens, simply{" "}
+              . Simply{" "}
               <strong className="underline">Long-Press / Paste &amp; Send</strong>{" "}
-              into the chat! 🩷
+              inside Instagram DM! 🩷
             </p>
             <div className="pt-2 flex flex-col gap-2">
               <a
@@ -450,12 +576,19 @@ export default function Configurator3D({
               >
                 Open Instagram DM Now <ArrowRight className="w-4 h-4" />
               </a>
+              <Link
+                href={`/order/${confirmedOrder.id}`}
+                onClick={() => setRedirectingToIg(false)}
+                className="inline-flex items-center justify-center gap-1.5 rounded-full bg-white border border-[#DECBC0] py-2.5 px-5 text-xs font-semibold text-[#5B1924]"
+              >
+                View Live Order Tracker &amp; Group-Wish Link →
+              </Link>
               <button
                 type="button"
                 onClick={() => setRedirectingToIg(false)}
                 className="text-[11px] font-medium text-[#7A666A] hover:text-[#1F191B]"
               >
-                Stay on this page to view receipt
+                Stay on this page
               </button>
             </div>
           </div>
@@ -472,9 +605,8 @@ export default function Configurator3D({
           <span className="italic text-[#7D2938]">3D Magazine &amp; Estimate</span>
         </h2>
         <p className="mt-2 text-xs sm:text-base text-[#5C4C50]">
-          Personalize your cover masthead, adjust page count (watch the 3D spine
-          thicken live!), apply studio discounts, and save &amp; send your full
-          brief straight to our Instagram DM.
+          Personalize your cover, upload photos directly from your phone (no
+          Google Drive needed!), apply discounts, and send straight to our DM.
         </p>
       </div>
 
@@ -560,10 +692,10 @@ export default function Configurator3D({
           </div>
         </div>
 
-        {/* RIGHT: Step-by-Step Customization & Auto-Redirect Order Brief Form */}
+        {/* RIGHT: Step-by-Step Customization & Order Form */}
         <div className="lg:col-span-7">
           {confirmedOrder ? (
-            <div className="rounded-3xl bg-white border border-[#E5D3C5] p-7 sm:p-10 shadow-xl space-y-6">
+            <div className="rounded-3xl bg-white border border-[#E5D3C5] p-6 sm:p-10 shadow-xl space-y-6">
               <div className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-800">
                 <Check className="w-6 h-6" />
               </div>
@@ -576,14 +708,52 @@ export default function Configurator3D({
                   Ready in Instagram DM, {confirmedOrder.customerName}!
                 </h3>
                 <p className="text-sm text-[#5A4A4E] mt-2 leading-relaxed">
-                  Your complete order summary (
+                  Your order card,{" "}
+                  {confirmedOrder.uploadedPhotos?.length
+                    ? `${confirmedOrder.uploadedPhotos.length} uploaded photos, `
+                    : ""}
+                  and quote of{" "}
                   <strong className="text-[#5B1924]">
                     ₹{confirmedOrder.finalTotal.toLocaleString("en-IN")}
-                  </strong>
-                  ) is saved on our website and copied to your clipboard — just{" "}
-                  <strong>Paste &amp; Send</strong> inside{" "}
-                  <strong>@{settings.instagramHandle}</strong>’s DM chat!
+                  </strong>{" "}
+                  are saved! Open your live tracker or collect secret wishes
+                  from friends below:
                 </p>
+              </div>
+
+              {/* Quick Portal Cards: Order Tracker + Viral Group-Wish Link */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <Link
+                  href={`/order/${confirmedOrder.id}`}
+                  className="rounded-2xl bg-[#FAF2F4] border border-[#E6C3CA] p-4 hover:bg-[#F4D6DA]/60 transition block"
+                >
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-[#7D2938]">
+                    Live Order &amp; 3D Proof Portal
+                  </p>
+                  <p className="font-serif-editorial text-xl font-semibold text-[#1F191B] mt-0.5">
+                    Track #{confirmedOrder.id} →
+                  </p>
+                  <p className="text-xs text-[#5E4D51] mt-1">
+                    Add more photos, review your 3D draft proof &amp; track
+                    delivery.
+                  </p>
+                </Link>
+
+                <Link
+                  href={`/wish/${confirmedOrder.id}`}
+                  className="rounded-2xl bg-[#FAF6EE] border border-[#E6D7C3] p-4 hover:border-[#5B1924] transition block"
+                >
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-[#7D2938] flex items-center gap-1">
+                    <Gift className="w-3 h-3" /> Group-Gift Secret Feature
+                  </p>
+                  <p className="font-serif-editorial text-xl font-semibold text-[#1F191B] mt-0.5">
+                    Collect Friends’ Wishes →
+                  </p>
+                  <p className="text-xs text-[#5E4D51] mt-1">
+                    Share in WhatsApp groups so friends can drop secret letters
+                    &amp; photos!
+                  </p>
+                </Link>
               </div>
 
               <div className="rounded-2xl bg-[#FAF4EC] border border-[#E7D7C8] p-4 text-xs text-[#3C2E31] whitespace-pre-line font-mono leading-relaxed">
@@ -797,7 +967,7 @@ export default function Configurator3D({
                   />
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2.5">
+                <div className="flex flex-wrap items-center gap-2">
                   {COVER_SWATCHES.map((swatch) => (
                     <button
                       key={swatch.hex}
@@ -881,10 +1051,108 @@ export default function Configurator3D({
                 </div>
               </div>
 
-              {/* 5. Promo / Discount Code */}
+              {/* 5. Direct Camera-Roll Photo Upload (No Google Drive Needed!) */}
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <label className="block text-xs font-bold uppercase tracking-[0.2em] text-[#7D2938]">
+                    05 • Upload Photos Directly From Phone (Optional)
+                  </label>
+                  {uploadedPhotos.length > 0 && (
+                    <span className="rounded-full bg-emerald-100 text-emerald-800 px-2.5 py-0.5 text-[10px] font-bold">
+                      {uploadedPhotos.length} Photos Attached
+                    </span>
+                  )}
+                </div>
+
+                <label className="flex flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-[#DFBFC6] bg-[#FAF2F4]/70 hover:bg-[#FAF2F4] p-5 text-center cursor-pointer transition">
+                  <span className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-[#5B1924] shadow-sm">
+                    {uploadingPhotos ? (
+                      <Loader2 className="w-5 h-5 animate-spin" />
+                    ) : (
+                      <ImagePlus className="w-5 h-5" />
+                    )}
+                  </span>
+                  <div>
+                    <p className="text-xs sm:text-sm font-semibold text-[#1F191B]">
+                      {uploadingPhotos
+                        ? uploadProgressText || "Uploading your photos..."
+                        : "Tap to pick photos straight from your Camera Roll"}
+                    </p>
+                    <p className="text-[11px] text-[#6B585C] mt-0.5">
+                      Skip Google Drive! Upload now or add more anytime on your
+                      order tracker link.
+                    </p>
+                  </div>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    disabled={uploadingPhotos}
+                    onChange={(e) => handlePhotoBatchUpload(e.target.files)}
+                    className="hidden"
+                  />
+                </label>
+
+                {uploadedPhotos.length > 0 && (
+                  <div className="grid grid-cols-3 sm:grid-cols-5 gap-2.5 pt-1">
+                    {uploadedPhotos.map((photo) => (
+                      <div
+                        key={photo.id}
+                        className="relative group rounded-xl bg-white p-1.5 border border-[#E7D8CA] shadow-sm"
+                      >
+                        <div className="aspect-square rounded-lg overflow-hidden bg-[#F3ECE3]">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={photo.url}
+                            alt={photo.name}
+                            className="w-full h-full object-cover"
+                          />
+                        </div>
+                        <input
+                          type="text"
+                          value={photo.caption || ""}
+                          onChange={(e) =>
+                            setUploadedPhotos((prev) =>
+                              prev.map((p) =>
+                                p.id === photo.id
+                                  ? { ...p, caption: e.target.value }
+                                  : p
+                              )
+                            )
+                          }
+                          placeholder="Note..."
+                          className="mt-1 w-full text-[10px] px-1 py-0.5 rounded border border-transparent focus:border-[#DFCFC1] focus:outline-none truncate"
+                        />
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setUploadedPhotos((prev) =>
+                              prev.filter((p) => p.id !== photo.id)
+                            )
+                          }
+                          className="absolute -top-1.5 -right-1.5 h-5 w-5 rounded-full bg-[#1F191B] text-white flex items-center justify-center shadow"
+                          title="Remove photo"
+                        >
+                          <Trash2 className="w-2.5 h-2.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <input
+                  type="url"
+                  value={driveLink}
+                  onChange={(e) => setDriveLink(e.target.value)}
+                  placeholder="Or paste a Google Drive folder link (optional — can share later too!)"
+                  className="w-full rounded-xl border border-[#DFCFC1] bg-white px-3.5 py-2.5 text-base sm:text-sm focus:border-[#5B1924] focus:outline-none"
+                />
+              </div>
+
+              {/* 6. Promo / Discount Code */}
               <div>
                 <label className="block text-xs font-bold uppercase tracking-[0.2em] text-[#7D2938] mb-2.5">
-                  05 • Studio Discount / Promo Code
+                  06 • Studio Discount / Promo Code
                 </label>
                 <div className="flex gap-2">
                   <div className="relative flex-1">
@@ -933,10 +1201,134 @@ export default function Configurator3D({
                 )}
               </div>
 
-              {/* 6. Contact, Detailed Requirements & Direct Redirect to Instagram DM */}
+              {/* 7. Booking Mode & Optional Instant UPI Slot Lock */}
+              <div className="space-y-3">
+                <label className="block text-xs font-bold uppercase tracking-[0.2em] text-[#7D2938]">
+                  07 • Booking &amp; Payment Preference
+                </label>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  {[
+                    {
+                      id: "pay_after_dm",
+                      title: "Pay After DM Chat",
+                      sub: "₹0 now • Finalize in DM",
+                    },
+                    {
+                      id: "slot_advance",
+                      title: "Lock Priority Slot",
+                      sub: `₹${settings.slotAdvanceAmount || 499} UPI Advance`,
+                    },
+                    {
+                      id: "full_upi",
+                      title: "Full UPI Booking",
+                      sub: `₹${pricing.finalTotal.toLocaleString("en-IN")} via UPI`,
+                    },
+                  ].map((opt) => {
+                    const active = paymentOption === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() =>
+                          setPaymentOption(
+                            opt.id as
+                              | "pay_after_dm"
+                              | "slot_advance"
+                              | "full_upi"
+                          )
+                        }
+                        className={`text-left rounded-2xl p-3 border transition ${
+                          active
+                            ? "border-[#5B1924] bg-[#FAF1F2] shadow-sm"
+                            : "border-[#E8DACD] bg-white hover:border-[#C8A5AD]"
+                        }`}
+                      >
+                        <p className="text-xs font-bold text-[#1F191B]">
+                          {opt.title}
+                        </p>
+                        <p className="text-[11px] text-[#7D2938] mt-0.5">
+                          {opt.sub}
+                        </p>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {paymentOption !== "pay_after_dm" && (
+                  <div className="rounded-2xl bg-[#FAF4EC] border border-[#E7D7C8] p-4 space-y-3">
+                    {settings.upiId ? (
+                      <div className="flex flex-col sm:flex-row items-center gap-4">
+                        <div className="bg-white p-2 rounded-xl border border-[#E6D7C8] shrink-0">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={`https://api.qrserver.com/v1/create-qr-code/?size=140x140&data=${encodeURIComponent(
+                              upiUri
+                            )}`}
+                            alt="UPI Payment QR"
+                            className="w-28 h-28 object-contain"
+                          />
+                        </div>
+                        <div className="space-y-2 text-center sm:text-left flex-1">
+                          <p className="text-xs font-bold text-[#1F191B]">
+                            Pay ₹{upiDueAmount.toLocaleString("en-IN")} to{" "}
+                            <span className="font-mono text-[#5B1924]">
+                              {settings.upiId}
+                            </span>
+                          </p>
+                          <a
+                            href={upiUri}
+                            className="inline-flex items-center gap-1.5 rounded-full bg-[#5B1924] text-white px-4 py-2 text-xs font-semibold"
+                          >
+                            <CreditCard className="w-3.5 h-3.5" /> Tap to Open
+                            GPay / PhonePe / Paytm
+                          </a>
+                          <p className="text-[11px] text-[#6B595D]">
+                            After paying, attach your payment screenshot below
+                            for instant slot verification!
+                          </p>
+                        </div>
+                      </div>
+                    ) : (
+                      <p className="text-xs text-[#5B494D]">
+                        We’ll share our official UPI QR right inside DM for{" "}
+                        <strong>₹{upiDueAmount.toLocaleString("en-IN")}</strong>{" "}
+                        — or if you already paid, attach your screenshot below:
+                      </p>
+                    )}
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <label className="inline-flex items-center justify-center gap-2 rounded-xl bg-white border border-[#DCCAB9] px-3.5 py-2.5 text-xs font-semibold text-[#5B1924] cursor-pointer hover:border-[#5B1924]">
+                        <Camera className="w-4 h-4" />
+                        {uploadingPaymentShot
+                          ? "Uploading Screenshot..."
+                          : paymentScreenshotUrl
+                          ? "✓ Payment Screenshot Attached"
+                          : "Upload Payment Screenshot"}
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={(e) =>
+                            handlePaymentScreenshotUpload(e.target.files?.[0])
+                          }
+                        />
+                      </label>
+                      <input
+                        type="text"
+                        value={paymentUtr}
+                        onChange={(e) => setPaymentUtr(e.target.value)}
+                        placeholder="UPI Ref / UTR No. (optional)"
+                        className="rounded-xl border border-[#DFCFC1] bg-white px-3.5 py-2 text-base sm:text-xs focus:border-[#5B1924] focus:outline-none"
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* 8. Contact, Detailed Requirements & Direct Redirect to Instagram DM */}
               <div className="pt-2 border-t border-[#EAE0D5] space-y-3.5">
                 <label className="block text-xs font-bold uppercase tracking-[0.2em] text-[#7D2938]">
-                  06 • Your Details &amp; What You Need in Detail
+                  08 • Your Details &amp; What You Need in Detail
                 </label>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <input
@@ -956,12 +1348,12 @@ export default function Configurator3D({
                     className="rounded-xl border border-[#DFCFC1] bg-white px-3.5 py-2.5 text-base sm:text-sm focus:border-[#5B1924] focus:outline-none"
                   />
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <input
                     type="text"
                     value={occasion}
                     onChange={(e) => setOccasion(e.target.value)}
-                    placeholder="Occasion (e.g. Parents' 25th Anniversary)"
+                    placeholder="Occasion (e.g. 25th Anniversary)"
                     className="rounded-xl border border-[#DFCFC1] bg-white px-3.5 py-2.5 text-base sm:text-sm focus:border-[#5B1924] focus:outline-none"
                   />
                   <input
@@ -970,14 +1362,18 @@ export default function Configurator3D({
                     onChange={(e) => setOccasionDate(e.target.value)}
                     className="rounded-xl border border-[#DFCFC1] bg-white px-3.5 py-2.5 text-base sm:text-sm text-[#4D3D41] focus:border-[#5B1924] focus:outline-none"
                   />
+                  <input
+                    type="text"
+                    maxLength={6}
+                    value={pinCode}
+                    onChange={(e) =>
+                      setPinCode(e.target.value.replace(/\D/g, "").slice(0, 6))
+                    }
+                    placeholder="Delivery PIN Code"
+                    className="rounded-xl border border-[#DFCFC1] bg-white px-3.5 py-2.5 text-base sm:text-sm focus:border-[#5B1924] focus:outline-none"
+                  />
                 </div>
-                <input
-                  type="url"
-                  value={driveLink}
-                  onChange={(e) => setDriveLink(e.target.value)}
-                  placeholder="Google Drive Photos Link (optional — you can also share in DM!)"
-                  className="w-full rounded-xl border border-[#DFCFC1] bg-white px-3.5 py-2.5 text-base sm:text-sm focus:border-[#5B1924] focus:outline-none"
-                />
+
                 <textarea
                   rows={3}
                   value={storyNotes}
@@ -994,7 +1390,7 @@ export default function Configurator3D({
 
                 <button
                   type="submit"
-                  disabled={submitting}
+                  disabled={submitting || uploadingPhotos}
                   className="w-full rounded-full bg-[#5B1924] py-4 px-4 sm:px-6 text-xs sm:text-sm font-semibold uppercase tracking-[0.12em] sm:tracking-[0.16em] text-[#FAF3EC] hover:bg-[#44111A] transition shadow-lg disabled:opacity-50 flex items-center justify-center gap-2 text-center"
                 >
                   <span>
@@ -1009,9 +1405,8 @@ export default function Configurator3D({
 
                 <p className="flex items-center justify-center gap-1.5 text-[11px] text-[#7A666A] text-center">
                   <Lock className="w-3.5 h-3.5 text-[#7D2938] shrink-0" />{" "}
-                  Saves your order, copies your full itemized details, and opens{" "}
-                  <strong>@{settings.instagramHandle}</strong> DM ready to paste
-                  &amp; send!
+                  Saves your order card &amp; photos, copies your full summary,
+                  and opens <strong>@{settings.instagramHandle}</strong> DM!
                 </p>
               </div>
             </form>

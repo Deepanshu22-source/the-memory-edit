@@ -40,6 +40,7 @@ export async function PUT(req: NextRequest) {
       packages: body.packages ?? current.packages,
       addons: body.addons ?? current.addons,
       coupons: body.coupons ?? current.coupons,
+      testimonials: body.testimonials ?? current.testimonials,
       orders: body.orders ?? current.orders,
     });
 

@@ -13,6 +13,17 @@ export const DEFAULT_STORE_DATA: StoreData = {
       "Printed with love, hand-packed in brown kraft envelopes sealed with our circular blush TME sticker, and delivered pan-India.",
     privacyPromise:
       "A little reminder that your memories are yours to share, not ours. 🤍 Enable Private Vault on any order and we will never post a single page online.",
+    weeklySlotsTotal: 8,
+    weeklySlotsRemaining: 3,
+    batchLabel: "This Week’s Handcrafted Print Batch",
+    standardProofDays: 4,
+    standardDeliveryDays: 7,
+    upiId: "",
+    upiPayeeName: "The Memory Edit",
+    slotAdvanceAmount: 499,
+    notificationWebhookUrl: "",
+    telegramBotToken: "",
+    telegramChatId: "",
   },
   promoBanner: {
     enabled: true,
@@ -24,6 +35,7 @@ export const DEFAULT_STORE_DATA: StoreData = {
   designs: [
     {
       id: "anniversary-edition",
+      seoSlug: "anniversary-magazine-gift-india",
       title: "The Anniversary Edition",
       subtitle: "VOL. 1 | DEC 2026 • 25 YEARS OF US, A LIFETIME TO GO",
       category: "Anniversary",
@@ -51,7 +63,8 @@ export const DEFAULT_STORE_DATA: StoreData = {
           storyExcerpt:
             "Left: Full-bleed dark editorial tribute ('nothing less than our very own Tom and Jerry'). Right: Retro 2001 wedding spread paired with 'And then came me' & burgundy ribbon florals.",
           layoutStyle: "editorial",
-          accentQuote: "Thank you for being my support system, my peace, and my happiest home.",
+          accentQuote:
+            "Thank you for being my support system, my peace, and my happiest home.",
           leftImage: "/work/anniversary-2.jpg",
           rightImage: "/work/anniversary-3.jpg",
         },
@@ -95,6 +108,7 @@ export const DEFAULT_STORE_DATA: StoreData = {
     },
     {
       id: "the-us-archive",
+      seoSlug: "friendship-magazine-gift-india",
       title: "THE US Archive",
       subtitle: "VOL. 1 • A FRIENDSHIP MAGAZINE (SPECIAL EDITION)",
       category: "Friendship",
@@ -118,11 +132,13 @@ export const DEFAULT_STORE_DATA: StoreData = {
           id: "fr-1",
           pageLabel: "SPREAD 01 • ORIGIN & CUTOUTS",
           heading: "02 Our Story & MY HUMAN MEDICINE",
-          handwrittenNote: "double the trouble • my source of happiness • 2 For 1 <3",
+          handwrittenNote:
+            "double the trouble • my source of happiness • 2 For 1 <3",
           storyExcerpt:
             "Left: 4-frame black photo filmstrip recounting how college hostel lobby mates became lifelong roommates. Right: Die-cut besties collage surrounded by hand-drawn doodle arrows.",
           layoutStyle: "collage",
-          accentQuote: "Some people come into your life and change everything.",
+          accentQuote:
+            "Some people come into your life and change everything.",
           leftImage: "/work/friendship-3.jpg",
           rightImage: "/work/friendship-4.jpg",
         },
@@ -146,7 +162,8 @@ export const DEFAULT_STORE_DATA: StoreData = {
           storyExcerpt:
             "Dark olive-brown grid paper collage with torn-edge photos & pink gerbera daisy facing a custom Spotify player card ('Tu Hi Inaam Mera — Jasleen Royal').",
           layoutStyle: "letter",
-          accentQuote: "We didn't realize we were making memories, we just knew we were having fun.",
+          accentQuote:
+            "We didn't realize we were making memories, we just knew we were having fun.",
           leftImage: "/work/friendship-7.jpg",
           rightImage: "/work/friendship-8.jpg",
         },
@@ -154,6 +171,7 @@ export const DEFAULT_STORE_DATA: StoreData = {
     },
     {
       id: "the-cupid-post",
+      seoSlug: "romantic-proposal-magazine-india",
       title: "The Cupid Post — Forever Boy",
       subtitle: "SPECIAL EDITION • I CAN'T SAY I DO WITHOUT YOU",
       category: "Romantic",
@@ -201,6 +219,7 @@ export const DEFAULT_STORE_DATA: StoreData = {
     },
     {
       id: "birthday-times-edition",
+      seoSlug: "birthday-newspaper-magazine-india",
       title: "The Birthday Times",
       subtitle: "SOCIETY • THE GIRL / BOY OF THE YEAR ISSUE",
       category: "Birthday",
@@ -228,7 +247,8 @@ export const DEFAULT_STORE_DATA: StoreData = {
           storyExcerpt:
             "Vintage crumpled-newsprint feature celebrating their milestone birthday alongside a 6-photo polaroid collage & daisy stickers.",
           layoutStyle: "scrapbook",
-          accentQuote: "Friends and family gather to share a moment remembered for years.",
+          accentQuote:
+            "Friends and family gather to share a moment remembered for years.",
           leftImage: "/work/friendship-5.jpg",
           rightImage: "/work/friendship-6.jpg",
         },
@@ -259,7 +279,7 @@ export const DEFAULT_STORE_DATA: StoreData = {
       features: [
         "12 custom-designed editorial & scrapbook pages",
         "Up to 25 HD photos + personal notes & song lyrics",
-        "1 full digital proof review & revision round",
+        "Interactive 3D digital proof approval before printing",
         "Premium print + brown kraft envelope with pink TME seal",
       ],
       popular: false,
@@ -275,8 +295,8 @@ export const DEFAULT_STORE_DATA: StoreData = {
       deliveryDays: "6–8 working days",
       features: [
         "20 bespoke pages (cutout arrows, newsprint, Spotify & letters)",
-        "Up to 45 HD photos, filmstrips & handwritten tributes",
-        "2 digital draft review rounds (font, photo & text tweaks)",
+        "Up to 45 HD photos + Secret Friends Group-Wish collector link",
+        "2 interactive 3D draft review rounds (font, photo & text tweaks)",
         "Heavyweight archival print + TME sticker-sealed kraft mailer",
         "Optional 100% Private Vault confidentiality",
       ],
@@ -293,8 +313,8 @@ export const DEFAULT_STORE_DATA: StoreData = {
       deliveryDays: "7–10 working days",
       features: [
         "32 rich pages across 6+ custom chapters (like our 25th Anniversary Edition)",
-        "Up to 80 HD photos, family letters, timelines & Spotify spreads",
-        "Priority layout curation + flexible proof adjustments",
+        "Up to 80 HD photos + Unlimited Friends & Family Wish collector link",
+        "Priority layout curation + interactive 3D proof portal",
         "Luxury cover stock + keepsake kraft gift wrap & blush TME seal",
         "Complimentary Spotify / QR memory soundtrack spread inside",
       ],
@@ -315,7 +335,8 @@ export const DEFAULT_STORE_DATA: StoreData = {
     {
       id: "addon-rush",
       name: "Express Priority Design & Print",
-      description: "Fast-track layout draft within 48 hours for urgent gifting dates.",
+      description:
+        "Fast-track layout draft within 48 hours for urgent gifting dates.",
       price: 399,
       badge: "Fast Track",
       active: true,
@@ -330,7 +351,7 @@ export const DEFAULT_STORE_DATA: StoreData = {
     },
     {
       id: "addon-digital",
-      name: "Interactive Digital Flipbook + HD PDF Copy",
+      name: "Permanent 3D Digital Flipbook + HD PDF Copy",
       description:
         "Shareable private link so loved ones abroad can flip through the issue too.",
       price: 199,
@@ -357,6 +378,44 @@ export const DEFAULT_STORE_DATA: StoreData = {
       active: true,
     },
   ],
+  testimonials: [
+    {
+      id: "rev-1",
+      customerName: "Aastha G.",
+      city: "Delhi NCR",
+      occasion: "Parents’ 25th Silver Jubilee",
+      editionTitle: "The Anniversary Edition",
+      quote:
+        "My parents literally teared up flipping through 'The Two Behind My World' and the Jab Koi Baat Bigad Jaye page. Unsealing the pink TME sticker on the kraft envelope felt so personal!",
+      rating: 5,
+      privateOrder: false,
+      active: true,
+    },
+    {
+      id: "rev-2",
+      customerName: "Madhulika",
+      city: "Jaipur",
+      occasion: "Soul-Sister Bestie Gift",
+      editionTitle: "THE US Archive",
+      quote:
+        "From our hostel lobby story to the 'My Human Medicine' cutout arrows and Birthday Times newspaper page — every tiny inside joke was laid out better than I imagined!",
+      rating: 5,
+      privateOrder: false,
+      active: true,
+    },
+    {
+      id: "rev-3",
+      customerName: "Verified Private Client",
+      city: "Mumbai",
+      occasion: "Proposal Keepsake",
+      editionTitle: "The Cupid Post — Forever Boy",
+      quote:
+        "I asked them not to post our inside pages anywhere online and they respected our privacy 100%. The newspaper headline peeking out of the kraft sleeve made the proposal unforgettable.",
+      rating: 5,
+      privateOrder: true,
+      active: true,
+    },
+  ],
   orders: [
     {
       id: "TME-1001",
@@ -366,6 +425,7 @@ export const DEFAULT_STORE_DATA: StoreData = {
       email: "ananya.s@example.com",
       occasion: "Parents' 25th Anniversary",
       occasionDate: "2027-01-14",
+      pinCode: "110016",
       designId: "anniversary-edition",
       designTitle: "The Anniversary Edition",
       packageId: "pkg-classic",
@@ -383,14 +443,64 @@ export const DEFAULT_STORE_DATA: StoreData = {
         },
       ],
       keepPrivate: true,
-      driveLink: "https://drive.google.com/drive/folders/sample-anniversary-folder",
+      driveLink:
+        "https://drive.google.com/drive/folders/sample-anniversary-folder",
       storyNotes:
         "Include 'My Forever Therapy' cutout spread and 'Jab Koi Baat Bigad Jaye' Spotify page.",
       couponCode: "MEMORY15",
       subtotal: 2299,
       discountAmount: 345,
       finalTotal: 1954,
-      status: "designing",
+      status: "proof_sent",
+      paymentOption: "slot_advance",
+      paymentDeclaredAmount: 499,
+      paymentVerified: true,
+      proofStatus: "ready_for_review",
+      proofPages: [
+        {
+          id: "pf-1",
+          pageNumber: 1,
+          label: "Front Cover",
+          imageUrl: "/work/anniversary-cover-clean.jpg",
+        },
+        {
+          id: "pf-2",
+          pageNumber: 2,
+          label: "The Two Behind My World",
+          imageUrl: "/work/anniversary-2.jpg",
+        },
+        {
+          id: "pf-3",
+          pageNumber: 3,
+          label: "Back to Where It All Began",
+          imageUrl: "/work/anniversary-3.jpg",
+        },
+        {
+          id: "pf-4",
+          pageNumber: 4,
+          label: "My Forever Therapy",
+          imageUrl: "/work/anniversary-6.jpg",
+        },
+      ],
+      proofFeedback: [
+        {
+          id: "fb-1",
+          createdAt: "2026-12-17T10:30:00.000Z",
+          author: "studio",
+          comment:
+            "Hi Ananya! Your first 3D interactive draft is ready to flip through. Let us know any text or photo swaps!",
+        },
+      ],
+      friendWishes: [
+        {
+          id: "fw-1",
+          createdAt: "2026-12-17T09:15:00.000Z",
+          senderName: "Rohan (Younger Brother)",
+          relation: "Son",
+          message:
+            "Happy 25th Mumma & Papa! Thank you for making every Sunday morning smell like adrak chai and laughter.",
+        },
+      ],
     },
   ],
 };

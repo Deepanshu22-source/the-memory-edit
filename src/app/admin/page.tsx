@@ -4,16 +4,23 @@ import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
+  Bell,
   BookOpen,
   Check,
+  CheckCircle2,
+  Copy,
   Download,
   ExternalLink,
   Eye,
   EyeOff,
   FolderOpen,
+  Gift,
+  ImagePlus,
   IndianRupee,
+  Loader2,
   Lock,
   LogOut,
+  MessageSquareQuote,
   Plus,
   RefreshCw,
   Save,
@@ -22,23 +29,34 @@ import {
   Sparkles,
   Tag,
   Trash2,
+  Truck,
   Upload,
 } from "lucide-react";
 import {
   DiscountCoupon,
   MagazineDesign,
   MagazineSpread,
+  OrderInquiry,
   OrderStatus,
+  ProofPageItem,
   ServiceAddon,
   ServicePackage,
   StoreData,
+  Testimonial,
 } from "@/types/store";
 import TmeSeal from "@/components/TmeSeal";
 
-type AdminTab = "designs" | "pricing" | "discounts" | "orders" | "settings";
+type AdminTab =
+  | "designs"
+  | "pricing"
+  | "discounts"
+  | "orders"
+  | "reviews"
+  | "settings";
 
 const EMPTY_DESIGN = (): MagazineDesign => ({
   id: `design-${Date.now()}`,
+  seoSlug: `custom-edition-${Date.now()}`,
   title: "New Custom Edition",
   subtitle: "VOL. 01 • SPECIAL KEEPSAKE ISSUE",
   category: "Special Occasion",
@@ -49,7 +67,7 @@ const EMPTY_DESIGN = (): MagazineDesign => ({
   fullBleedCover: true,
   coverBg: "#8D2A32",
   accentColor: "#FAF2EA",
-  spineColor: "#3D1018",
+  spineColor: "#631920",
   badge: "New Edition",
   startingPrice: 1499,
   recommendedPages: 20,
@@ -82,6 +100,7 @@ const EMPTY_DESIGN = (): MagazineDesign => ({
 export default function AdminDashboardPage() {
   const [checkingAuth, setCheckingAuth] = useState(true);
   const [authenticated, setAuthenticated] = useState(false);
+  const [usernameInput, setUsernameInput] = useState("");
   const [passwordInput, setPasswordInput] = useState("");
   const [authError, setAuthError] = useState<string | null>(null);
 
@@ -90,11 +109,14 @@ export default function AdminDashboardPage() {
   const [saving, setSaving] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
-  // Design modal/drawer editing state
   const [editingDesign, setEditingDesign] = useState<MagazineDesign | null>(
     null
   );
   const [uploadingCover, setUploadingCover] = useState(false);
+  const [uploadingProofOrderId, setUploadingProofOrderId] = useState<
+    string | null
+  >(null);
+  const [testingAlert, setTestingAlert] = useState(false);
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -130,7 +152,10 @@ export default function AdminDashboardPage() {
     const res = await fetch("/api/admin/auth", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ password: passwordInput }),
+      body: JSON.stringify({
+        username: usernameInput,
+        password: passwordInput,
+      }),
     });
     const data = await res.json();
     if (!res.ok) {
@@ -165,7 +190,7 @@ export default function AdminDashboardPage() {
           bc.postMessage({ updatedAt: Date.now() });
           bc.close();
         } catch {
-          // BroadcastChannel optional
+          // Optional
         }
       } else {
         showToast("Error saving changes.");
@@ -195,18 +220,106 @@ export default function AdminDashboardPage() {
     }
   };
 
+  const handleUploadProofPages = async (
+    orderIdx: number,
+    files: FileList | null
+  ) => {
+    if (!store || !files || files.length === 0) return;
+    const targetOrder = store.orders[orderIdx];
+    setUploadingProofOrderId(targetOrder.id);
+    try {
+      const existingCount = targetOrder.proofPages?.length || 0;
+      const newPages: ProofPageItem[] = [];
+      for (let i = 0; i < files.length; i++) {
+        const fd = new FormData();
+        fd.append("file", files[i]);
+        const res = await fetch("/api/admin/upload", {
+          method: "POST",
+          body: fd,
+        });
+        const data = await res.json();
+        if (res.ok && data.url) {
+          const pageNum = existingCount + i + 1;
+          newPages.push({
+            id: `pf-${Date.now()}-${i}`,
+            pageNumber: pageNum,
+            label: pageNum === 1 ? "Front Cover" : `Page ${pageNum}`,
+            imageUrl: data.url,
+          });
+        }
+      }
+      if (newPages.length > 0) {
+        const updatedOrders = [...store.orders];
+        updatedOrders[orderIdx] = {
+          ...targetOrder,
+          status: "proof_sent",
+          proofStatus: "ready_for_review",
+          proofPages: [...(targetOrder.proofPages || []), ...newPages],
+        };
+        await persistStore(
+          { ...store, orders: updatedOrders },
+          `Uploaded ${newPages.length} 3D proof pages for ${targetOrder.id}!`
+        );
+      }
+    } finally {
+      setUploadingProofOrderId(null);
+    }
+  };
+
+  const exportOrderBundle = (order: OrderInquiry) => {
+    const lines = [
+      `THE MEMORY EDIT — CLIENT PRODUCTION BRIEF (${order.id})`,
+      `====================================================`,
+      `Client: ${order.customerName} (${order.phone})`,
+      `Occasion: ${order.occasion} ${
+        order.occasionDate ? `(${order.occasionDate})` : ""
+      }`,
+      `Edition: ${order.designTitle} — ${order.packageName} (${order.totalPages} Pages)`,
+      `Cover Title: ${order.customCoverTitle}`,
+      `Cover Subtitle: ${order.customCoverSubtitle}`,
+      `Privacy: ${order.keepPrivate ? "PRIVATE VAULT (DO NOT POST)" : "Standard"}`,
+      `Final Total: ₹${order.finalTotal}`,
+      ``,
+      `STORY NOTES:`,
+      order.storyNotes || "(None)",
+      ``,
+      `GOOGLE DRIVE LINK:`,
+      order.driveLink || "(None)",
+      ``,
+      `DIRECT UPLOADED PHOTOS (${order.uploadedPhotos?.length || 0}):`,
+      ...(order.uploadedPhotos || []).map(
+        (p, i) =>
+          `${i + 1}. ${p.name}${p.caption ? ` [Note: ${p.caption}]` : ""} -> ${p.url}`
+      ),
+      ``,
+      `SECRET FRIEND & FAMILY WISHES (${order.friendWishes?.length || 0}):`,
+      ...(order.friendWishes || []).map(
+        (w, i) =>
+          `${i + 1}. From ${w.senderName} (${w.relation}):\n"${w.message}"${
+            w.photoUrl ? `\nPhoto: ${w.photoUrl}` : ""
+          }\n`
+      ),
+    ];
+
+    const blob = new Blob([lines.join("\n")], { type: "text/plain" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${order.id}-production-brief.txt`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   if (checkingAuth) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#FAF5EF] text-[#5B1924]">
         <div className="flex items-center gap-3 text-sm font-semibold">
-          <RefreshCw className="w-4 h-4 animate-spin" /> Loading Studio
-          Admin...
+          <RefreshCw className="w-4 h-4 animate-spin" /> Loading Studio Admin...
         </div>
       </div>
     );
   }
 
-  // STUDIO LOGIN SCREEN
   if (!authenticated) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#FAF5EF] px-4 paper-grain">
@@ -220,23 +333,39 @@ export default function AdminDashboardPage() {
               The Memory Edit Admin
             </h1>
             <p className="text-xs text-[#68575B] mt-1">
-              Manage 3D magazine designs, service packages, pricing, discounts,
-              and customer briefs.
+              Manage 3D designs, pricing, discounts, 3D proofs, photos, friend
+              wishes, reviews &amp; alerts.
             </p>
           </div>
 
           <form onSubmit={handleLogin} className="space-y-4">
             <div>
               <label className="block text-xs font-semibold text-[#4A3A3E] mb-1.5">
-                Studio Passcode
+                Owner Username
+              </label>
+              <input
+                type="text"
+                required
+                autoComplete="username"
+                value={usernameInput}
+                onChange={(e) => setUsernameInput(e.target.value)}
+                placeholder="Enter owner username"
+                className="w-full rounded-xl border border-[#DFCFC1] bg-[#FAF7F2] px-4 py-3 text-base sm:text-sm focus:border-[#5B1924] focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-[#4A3A3E] mb-1.5">
+                Studio Password
               </label>
               <input
                 type="password"
                 required
+                autoComplete="current-password"
                 value={passwordInput}
                 onChange={(e) => setPasswordInput(e.target.value)}
-                placeholder="Enter studio passcode"
-                className="w-full rounded-xl border border-[#DFCFC1] bg-[#FAF7F2] px-4 py-3 text-sm focus:border-[#5B1924] focus:outline-none"
+                placeholder="Enter private studio password"
+                className="w-full rounded-xl border border-[#DFCFC1] bg-[#FAF7F2] px-4 py-3 text-base sm:text-sm focus:border-[#5B1924] focus:outline-none"
               />
             </div>
 
@@ -248,22 +377,13 @@ export default function AdminDashboardPage() {
               type="submit"
               className="w-full rounded-full bg-[#5B1924] text-[#FAF3EC] py-3.5 text-xs font-semibold uppercase tracking-[0.2em] hover:bg-[#420F18] transition shadow-md"
             >
-              Unlock Admin Studio
+              Sign In to Studio
             </button>
 
-            <div className="rounded-xl bg-[#FAF2F4] border border-[#EBCFD5] p-3 text-center">
-              <p className="text-[11px] text-[#5B1924]">
-                Default local passcode:{" "}
-                <button
-                  type="button"
-                  onClick={() => setPasswordInput("memoryedit")}
-                  className="font-mono font-bold underline underline-offset-2"
-                >
-                  memoryedit
-                </button>{" "}
-                (tap to fill • override via <code className="font-mono">ADMIN_PASSWORD</code> env var)
-              </p>
-            </div>
+            <p className="text-[11px] text-center text-[#7A666A] flex items-center justify-center gap-1.5 pt-1">
+              <Lock className="w-3 h-3 text-[#7D2938]" /> Authorized owner
+              access only.
+            </p>
           </form>
 
           <div className="mt-6 text-center">
@@ -294,7 +414,7 @@ export default function AdminDashboardPage() {
                 <span className="italic text-[#7D2938]">Studio Admin</span>
               </h1>
               <p className="text-[11px] text-[#6E5B5F] mt-0.5">
-                Changes go live immediately on the 3D website
+                Cloud-synced live with Vercel Blob • Changes reflect immediately
               </p>
             </div>
           </div>
@@ -328,7 +448,6 @@ export default function AdminDashboardPage() {
         </div>
       </header>
 
-      {/* Floating Save Toast */}
       {toast && (
         <div className="fixed bottom-6 right-6 z-50 rounded-full bg-[#1F191B] text-[#FAF5EF] px-5 py-3 text-xs font-semibold shadow-2xl flex items-center gap-2">
           <Check className="w-4 h-4 text-[#F4D6DA]" /> {toast}
@@ -351,23 +470,24 @@ export default function AdminDashboardPage() {
           </div>
           <div className="rounded-2xl bg-white border border-[#E8D9CC] p-4">
             <p className="text-[11px] uppercase tracking-wider text-[#7A666A] font-semibold">
-              Service Packages
+              Open Weekly Slots
             </p>
-            <p className="font-serif-editorial text-3xl font-bold text-[#1F191B] mt-1">
-              {store.packages.filter((p) => p.active).length} Tiers
+            <p className="font-serif-editorial text-3xl font-bold text-[#5B1924] mt-1">
+              {store.settings.weeklySlotsRemaining} /{" "}
+              {store.settings.weeklySlotsTotal}
             </p>
           </div>
           <div className="rounded-2xl bg-white border border-[#E8D9CC] p-4">
             <p className="text-[11px] uppercase tracking-wider text-[#7A666A] font-semibold">
               Active Coupons
             </p>
-            <p className="font-serif-editorial text-3xl font-bold text-[#5B1924] mt-1">
+            <p className="font-serif-editorial text-3xl font-bold text-[#1F191B] mt-1">
               {store.coupons.filter((c) => c.active).length} Live
             </p>
           </div>
           <div className="rounded-2xl bg-white border border-[#E8D9CC] p-4">
             <p className="text-[11px] uppercase tracking-wider text-[#7A666A] font-semibold">
-              Customer Orders
+              Orders &amp; Proofs
             </p>
             <p className="font-serif-editorial text-3xl font-bold text-[#1F191B] mt-1">
               {store.orders.length} Briefs
@@ -375,7 +495,7 @@ export default function AdminDashboardPage() {
           </div>
         </div>
 
-        {/* Navigation Tabs (Horizontally scrollable on mobile phones) */}
+        {/* Navigation Tabs */}
         <div className="flex items-center gap-2 mb-6 sm:mb-8 border-b border-[#E6D7C9] pb-3.5 overflow-x-auto no-scrollbar">
           {[
             { id: "designs", label: "Magazine Designs", icon: BookOpen },
@@ -383,10 +503,19 @@ export default function AdminDashboardPage() {
             { id: "discounts", label: "Discounts & Banners", icon: Tag },
             {
               id: "orders",
-              label: `Orders (${store.orders.length})`,
+              label: `Orders, Proofs & Wishes (${store.orders.length})`,
               icon: ShoppingBag,
             },
-            { id: "settings", label: "Brand Settings", icon: Settings },
+            {
+              id: "reviews",
+              label: `Reviews (${store.testimonials.length})`,
+              icon: MessageSquareQuote,
+            },
+            {
+              id: "settings",
+              label: "Slots, UPI & Alerts",
+              icon: Settings,
+            },
           ].map((tab) => {
             const Icon = tab.icon;
             const active = activeTab === tab.id;
@@ -408,19 +537,18 @@ export default function AdminDashboardPage() {
         </div>
 
         {/* =========================================================
-            TAB 1: MAGAZINE DESIGNS MANAGEMENT
+            TAB 1: MAGAZINE DESIGNS
            ========================================================= */}
         {activeTab === "designs" && (
           <div className="space-y-6">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
                 <h2 className="font-serif-editorial text-3xl font-semibold">
-                  3D Magazine Designs &amp; Editions
+                  3D Magazine Designs &amp; SEO Pages
                 </h2>
                 <p className="text-xs text-[#665559]">
-                  Add new magazine themes, upload custom cover photography, pick
-                  3D spine &amp; cover colors, or edit interior flipbook
-                  spreads.
+                  Add new magazine themes, upload cover photography, pick 3D
+                  spine colors, or edit interior flipbook spreads.
                 </p>
               </div>
               <button
@@ -442,26 +570,19 @@ export default function AdminDashboardPage() {
                       : "border-dashed border-[#D5C6B9] opacity-65"
                   }`}
                 >
-                  {/* Mini 3D Cover Thumbnail */}
                   <div
                     style={{
                       backgroundColor: d.coverBg,
                       color: d.accentColor,
                     }}
-                    className="w-24 h-32 rounded-lg p-2 flex flex-col justify-between shrink-0 shadow-md overflow-hidden"
+                    className="w-24 h-32 rounded-lg overflow-hidden shrink-0 shadow-md"
                   >
-                    <p className="font-serif-editorial text-[11px] font-semibold uppercase leading-tight line-clamp-2">
-                      {d.title}
-                    </p>
-                    <div className="flex-1 my-1 rounded overflow-hidden">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={d.coverImage}
-                        alt={d.title}
-                        className="w-full h-full object-cover"
-                      />
-                    </div>
-                    <span className="text-[8px] opacity-80">{d.category}</span>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={d.coverImage}
+                      alt={d.title}
+                      className="w-full h-full object-cover"
+                    />
                   </div>
 
                   <div className="flex-1 min-w-0">
@@ -495,9 +616,7 @@ export default function AdminDashboardPage() {
                     <div className="mt-3.5 flex flex-wrap items-center gap-2">
                       <button
                         type="button"
-                        onClick={() =>
-                          setEditingDesign(structuredClone(d))
-                        }
+                        onClick={() => setEditingDesign(structuredClone(d))}
                         className="rounded-full bg-[#FAF2F4] border border-[#E5C3CA] px-3.5 py-1.5 text-xs font-semibold text-[#5B1924] hover:bg-[#F4D6DA] transition"
                       >
                         Edit Design &amp; Spreads
@@ -516,9 +635,7 @@ export default function AdminDashboardPage() {
                           };
                           persistStore(
                             next,
-                            d.active
-                              ? "Design hidden from storefront"
-                              : "Design published!"
+                            d.active ? "Design hidden" : "Design published!"
                           );
                         }}
                         className="inline-flex items-center gap-1 rounded-full border border-[#E2D3C5] px-3 py-1.5 text-xs font-medium text-[#5A494D] hover:border-[#5B1924]"
@@ -544,7 +661,10 @@ export default function AdminDashboardPage() {
                               featured: item.id === d.id,
                             })),
                           };
-                          persistStore(next, `${d.title} set as Hero 3D Issue!`);
+                          persistStore(
+                            next,
+                            `${d.title} set as Hero 3D Issue!`
+                          );
                         }}
                         className="rounded-full border border-[#E2D3C5] px-3 py-1.5 text-xs font-medium text-[#5A494D] hover:border-[#5B1924]"
                       >
@@ -600,45 +720,18 @@ export default function AdminDashboardPage() {
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-12 gap-6">
-                {/* Live Mini 3D Cover Preview */}
                 <div className="md:col-span-4 flex flex-col items-center">
-                  <div
-                    style={{
-                      backgroundColor: editingDesign.coverBg,
-                      color: editingDesign.accentColor,
-                    }}
-                    className="w-48 h-64 rounded-r-xl rounded-l-sm p-4 flex flex-col justify-between shadow-2xl border border-black/15"
-                  >
-                    <div>
-                      <p className="text-[8px] tracking-[0.24em] uppercase opacity-75">
-                        THE MEMORY EDIT
-                      </p>
-                      <p className="font-serif-editorial text-xl font-semibold uppercase leading-tight mt-0.5">
-                        {editingDesign.title}
-                      </p>
-                      <p className="text-[8px] uppercase tracking-wider opacity-80 truncate">
-                        {editingDesign.subtitle}
-                      </p>
-                    </div>
-                    <div className="my-2 flex-1 rounded overflow-hidden border border-current/20">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={editingDesign.coverImage}
-                        alt="Preview"
-                        className="w-full h-full object-cover"
-                      />
-                    </div>
-                    <p className="font-handwritten text-sm truncate">
-                      {editingDesign.tagline}
-                    </p>
+                  <div className="w-48 h-64 rounded-r-xl rounded-l-sm shadow-2xl border border-black/15 overflow-hidden">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={editingDesign.coverImage}
+                      alt="Preview"
+                      className="w-full h-full object-cover"
+                    />
                   </div>
-
-                  {/* Cover Image Upload or Preset */}
                   <label className="mt-4 inline-flex items-center gap-2 rounded-full bg-white border border-[#DCCAB9] px-4 py-2 text-xs font-semibold cursor-pointer hover:border-[#5B1924] transition">
                     <Upload className="w-3.5 h-3.5 text-[#5B1924]" />
-                    {uploadingCover
-                      ? "Uploading..."
-                      : "Upload Cover Photo"}
+                    {uploadingCover ? "Uploading..." : "Upload Cover Photo"}
                     <input
                       type="file"
                       accept="image/*"
@@ -651,7 +744,6 @@ export default function AdminDashboardPage() {
                   </label>
                 </div>
 
-                {/* Form Fields */}
                 <div className="md:col-span-8 space-y-4">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
@@ -667,7 +759,7 @@ export default function AdminDashboardPage() {
                             title: e.target.value,
                           })
                         }
-                        className="w-full rounded-xl border border-[#DFCFC1] bg-white px-3 py-2 text-sm"
+                        className="w-full rounded-xl border border-[#DFCFC1] bg-white px-3 py-2 text-base sm:text-sm"
                       />
                     </div>
                     <div>
@@ -683,8 +775,7 @@ export default function AdminDashboardPage() {
                             category: e.target.value,
                           })
                         }
-                        placeholder="Anniversary, Friendship, Wedding, Travel..."
-                        className="w-full rounded-xl border border-[#DFCFC1] bg-white px-3 py-2 text-sm"
+                        className="w-full rounded-xl border border-[#DFCFC1] bg-white px-3 py-2 text-base sm:text-sm"
                       />
                     </div>
                   </div>
@@ -692,23 +783,25 @@ export default function AdminDashboardPage() {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <label className="block text-xs font-semibold mb-1">
-                        Cover Subtitle
+                        Google SEO URL Slug (/editions/...)
                       </label>
                       <input
                         type="text"
-                        value={editingDesign.subtitle}
+                        value={editingDesign.seoSlug || ""}
                         onChange={(e) =>
                           setEditingDesign({
                             ...editingDesign,
-                            subtitle: e.target.value,
+                            seoSlug: e.target.value
+                              .toLowerCase()
+                              .replace(/[^a-z0-9-]+/g, "-"),
                           })
                         }
-                        className="w-full rounded-xl border border-[#DFCFC1] bg-white px-3 py-2 text-sm"
+                        className="w-full rounded-xl border border-[#DFCFC1] bg-white px-3 py-2 text-xs font-mono"
                       />
                     </div>
                     <div>
                       <label className="block text-xs font-semibold mb-1">
-                        Highlight Badge (Optional)
+                        Highlight Badge
                       </label>
                       <input
                         type="text"
@@ -719,8 +812,7 @@ export default function AdminDashboardPage() {
                             badge: e.target.value,
                           })
                         }
-                        placeholder="e.g. Signature Bestseller"
-                        className="w-full rounded-xl border border-[#DFCFC1] bg-white px-3 py-2 text-sm"
+                        className="w-full rounded-xl border border-[#DFCFC1] bg-white px-3 py-2 text-base sm:text-sm"
                       />
                     </div>
                   </div>
@@ -738,7 +830,7 @@ export default function AdminDashboardPage() {
                           tagline: e.target.value,
                         })
                       }
-                      className="w-full rounded-xl border border-[#DFCFC1] bg-white px-3 py-2 text-sm"
+                      className="w-full rounded-xl border border-[#DFCFC1] bg-white px-3 py-2 text-base sm:text-sm"
                     />
                   </div>
 
@@ -755,7 +847,7 @@ export default function AdminDashboardPage() {
                           description: e.target.value,
                         })
                       }
-                      className="w-full rounded-xl border border-[#DFCFC1] bg-white px-3 py-2 text-sm"
+                      className="w-full rounded-xl border border-[#DFCFC1] bg-white px-3 py-2 text-base sm:text-sm"
                     />
                   </div>
 
@@ -842,39 +934,20 @@ export default function AdminDashboardPage() {
                     </div>
                   </div>
 
-                  <div>
-                    <label className="block text-xs font-semibold mb-1">
-                      Cover Image Path or URL
-                    </label>
+                  <label className="inline-flex items-center gap-2 text-xs font-semibold text-[#5B1924] cursor-pointer">
                     <input
-                      type="text"
-                      value={editingDesign.coverImage}
+                      type="checkbox"
+                      checked={Boolean(editingDesign.fullBleedCover)}
                       onChange={(e) =>
                         setEditingDesign({
                           ...editingDesign,
-                          coverImage: e.target.value,
+                          fullBleedCover: e.target.checked,
                         })
                       }
-                      className="w-full rounded-xl border border-[#DFCFC1] bg-white px-3 py-2 text-xs font-mono"
+                      className="accent-[#5B1924]"
                     />
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-4 pt-1">
-                    <label className="inline-flex items-center gap-2 text-xs font-semibold text-[#5B1924] cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={Boolean(editingDesign.fullBleedCover)}
-                        onChange={(e) =>
-                          setEditingDesign({
-                            ...editingDesign,
-                            fullBleedCover: e.target.checked,
-                          })
-                        }
-                        className="accent-[#5B1924]"
-                      />
-                      Full-Bleed Printed Cover Photo (Edge-to-Edge 3D Book)
-                    </label>
-                  </div>
+                    Full-Bleed Printed Cover Photo (Edge-to-Edge 3D Book)
+                  </label>
                 </div>
               </div>
 
@@ -938,7 +1011,7 @@ export default function AdminDashboardPage() {
                           </button>
                         )}
                       </div>
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                         <input
                           type="text"
                           value={sp.heading}
@@ -970,27 +1043,6 @@ export default function AdminDashboardPage() {
                           placeholder="Handwritten Script Note"
                           className="rounded-lg border border-[#DFCFC1] px-3 py-1.5 text-xs"
                         />
-                        <select
-                          value={sp.layoutStyle}
-                          onChange={(e) => {
-                            const copy = [...editingDesign.spreads];
-                            copy[idx] = {
-                              ...sp,
-                              layoutStyle: e.target
-                                .value as MagazineSpread["layoutStyle"],
-                            };
-                            setEditingDesign({
-                              ...editingDesign,
-                              spreads: copy,
-                            });
-                          }}
-                          className="rounded-lg border border-[#DFCFC1] px-3 py-1.5 text-xs bg-white"
-                        >
-                          <option value="editorial">Editorial Layout</option>
-                          <option value="scrapbook">Scrapbook Layout</option>
-                          <option value="collage">Doodle Cutout Collage</option>
-                          <option value="letter">Letter &amp; Soundtrack</option>
-                        </select>
                       </div>
                       <textarea
                         rows={2}
@@ -1049,7 +1101,6 @@ export default function AdminDashboardPage() {
            ========================================================= */}
         {activeTab === "pricing" && (
           <div className="space-y-10">
-            {/* Service Packages */}
             <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
@@ -1057,8 +1108,7 @@ export default function AdminDashboardPage() {
                     Service Packages &amp; Page Tiers (₹)
                   </h2>
                   <p className="text-xs text-[#665559]">
-                    Update package prices, strike-through original prices (shows
-                    automatic savings badges!), page counts, and included
+                    Update package prices, strike-through MRPs, page counts, and
                     features.
                   </p>
                 </div>
@@ -1075,7 +1125,7 @@ export default function AdminDashboardPage() {
                       deliveryDays: "6–8 working days",
                       features: [
                         "24 bespoke custom-designed pages",
-                        "Digital proof approval before printing",
+                        "Interactive 3D proof approval before printing",
                         "Kraft-sealed TME gift packaging",
                       ],
                       popular: false,
@@ -1110,7 +1160,7 @@ export default function AdminDashboardPage() {
                           }}
                           className="accent-[#5B1924]"
                         />
-                        Visible on Site
+                        Visible
                       </label>
                       <label className="inline-flex items-center gap-2 text-xs font-semibold text-[#7D2938]">
                         <input
@@ -1123,7 +1173,7 @@ export default function AdminDashboardPage() {
                           }}
                           className="accent-[#5B1924]"
                         />
-                        Most Loved Badge
+                        Most Loved
                       </label>
                     </div>
 
@@ -1135,7 +1185,6 @@ export default function AdminDashboardPage() {
                         copy[idx] = { ...pkg, name: e.target.value };
                         setStore({ ...store, packages: copy });
                       }}
-                      placeholder="Package Name"
                       className="w-full rounded-xl border border-[#DFCFC1] px-3 py-2 text-sm font-semibold"
                     />
                     <input
@@ -1146,7 +1195,6 @@ export default function AdminDashboardPage() {
                         copy[idx] = { ...pkg, tagline: e.target.value };
                         setStore({ ...store, packages: copy });
                       }}
-                      placeholder="Short Tagline"
                       className="w-full rounded-xl border border-[#DFCFC1] px-3 py-1.5 text-xs"
                     />
 
@@ -1171,7 +1219,7 @@ export default function AdminDashboardPage() {
                       </div>
                       <div>
                         <label className="block text-[10px] font-bold uppercase text-[#7A6569] mb-1">
-                          MRP / Old (₹)
+                          MRP (₹)
                         </label>
                         <input
                           type="number"
@@ -1209,76 +1257,31 @@ export default function AdminDashboardPage() {
                       </div>
                     </div>
 
-                    <div>
-                      <label className="block text-[10px] font-bold uppercase text-[#7A6569] mb-1">
-                        Delivery Turnaround
-                      </label>
-                      <input
-                        type="text"
-                        value={pkg.deliveryDays}
-                        onChange={(e) => {
-                          const copy = [...store.packages];
-                          copy[idx] = { ...pkg, deliveryDays: e.target.value };
-                          setStore({ ...store, packages: copy });
-                        }}
-                        className="w-full rounded-lg border border-[#DFCFC1] px-3 py-1.5 text-xs"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-[10px] font-bold uppercase text-[#7A6569] mb-1">
-                        Features (One per line)
-                      </label>
-                      <textarea
-                        rows={4}
-                        value={pkg.features.join("\n")}
-                        onChange={(e) => {
-                          const copy = [...store.packages];
-                          copy[idx] = {
-                            ...pkg,
-                            features: e.target.value
-                              .split("\n")
-                              .filter((line) => line.trim() !== ""),
-                          };
-                          setStore({ ...store, packages: copy });
-                        }}
-                        className="w-full rounded-lg border border-[#DFCFC1] px-3 py-2 text-xs"
-                      />
-                    </div>
-
-                    {store.packages.length > 1 && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setStore({
-                            ...store,
-                            packages: store.packages.filter(
-                              (item) => item.id !== pkg.id
-                            ),
-                          })
-                        }
-                        className="text-xs text-red-600 hover:underline"
-                      >
-                        Remove Tier
-                      </button>
-                    )}
+                    <textarea
+                      rows={4}
+                      value={pkg.features.join("\n")}
+                      onChange={(e) => {
+                        const copy = [...store.packages];
+                        copy[idx] = {
+                          ...pkg,
+                          features: e.target.value
+                            .split("\n")
+                            .filter((line) => line.trim() !== ""),
+                        };
+                        setStore({ ...store, packages: copy });
+                      }}
+                      className="w-full rounded-lg border border-[#DFCFC1] px-3 py-2 text-xs"
+                    />
                   </div>
                 ))}
               </div>
             </div>
 
-            {/* Extra Spread Rate + Add-ons */}
             <div className="rounded-3xl bg-white border border-[#E6D7C9] p-6 space-y-6">
               <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#EFE4D8] pb-4">
-                <div>
-                  <h3 className="font-serif-editorial text-2xl font-semibold">
-                    Extra Page Rate &amp; Finishing Add-ons
-                  </h3>
-                  <p className="text-xs text-[#68575B]">
-                    Customize per-spread pricing and optional add-ons in the 3D
-                    Configurator.
-                  </p>
-                </div>
+                <h3 className="font-serif-editorial text-2xl font-semibold">
+                  Extra Page Rate &amp; Finishing Add-ons
+                </h3>
                 <div className="flex items-center gap-2">
                   <span className="text-xs font-semibold">
                     Extra 2-Page Spread Rate (₹):
@@ -1315,7 +1318,6 @@ export default function AdminDashboardPage() {
                           copy[idx] = { ...addon, name: e.target.value };
                           setStore({ ...store, addons: copy });
                         }}
-                        placeholder="Add-on Name"
                         className="w-full rounded-lg border border-[#DFCFC1] bg-white px-3 py-1.5 text-xs font-semibold"
                       />
                     </div>
@@ -1328,7 +1330,6 @@ export default function AdminDashboardPage() {
                           copy[idx] = { ...addon, description: e.target.value };
                           setStore({ ...store, addons: copy });
                         }}
-                        placeholder="Description"
                         className="w-full rounded-lg border border-[#DFCFC1] bg-white px-3 py-1.5 text-xs"
                       />
                     </div>
@@ -1358,7 +1359,6 @@ export default function AdminDashboardPage() {
                           setStore({ ...store, addons: copy });
                         }}
                         className="accent-[#5B1924]"
-                        title="Toggle active"
                       />
                       <button
                         type="button"
@@ -1399,27 +1399,24 @@ export default function AdminDashboardPage() {
                 </button>
               </div>
 
-              <div className="pt-2">
-                <button
-                  type="button"
-                  onClick={() =>
-                    persistStore(store, "Pricing, packages & add-ons updated!")
-                  }
-                  className="rounded-full bg-[#5B1924] text-[#FAF3EC] px-6 py-2.5 text-xs font-semibold uppercase tracking-wider hover:bg-[#431019]"
-                >
-                  Save Pricing Changes
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  persistStore(store, "Pricing, packages & add-ons updated!")
+                }
+                className="rounded-full bg-[#5B1924] text-[#FAF3EC] px-6 py-2.5 text-xs font-semibold uppercase tracking-wider hover:bg-[#431019]"
+              >
+                Save Pricing Changes
+              </button>
             </div>
           </div>
         )}
 
         {/* =========================================================
-            TAB 3: DISCOUNTS, SALE BANNER & PROMO CODES
+            TAB 3: DISCOUNTS & BANNERS
            ========================================================= */}
         {activeTab === "discounts" && (
           <div className="space-y-8">
-            {/* Site-Wide Announcement Sale Banner */}
             <div className="rounded-3xl bg-white border border-[#E6D7C9] p-6 space-y-4">
               <div className="flex items-center justify-between">
                 <div>
@@ -1511,18 +1508,11 @@ export default function AdminDashboardPage() {
               </div>
             </div>
 
-            {/* Promo / Coupon Codes */}
             <div className="rounded-3xl bg-white border border-[#E6D7C9] p-6 space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-4">
-                <div>
-                  <h3 className="font-serif-editorial text-3xl font-semibold">
-                    Discount &amp; Coupon Codes
-                  </h3>
-                  <p className="text-xs text-[#665559]">
-                    Create percentage (%) or flat (₹) discount codes for
-                    festivals, anniversaries, or Instagram followers.
-                  </p>
-                </div>
+                <h3 className="font-serif-editorial text-3xl font-semibold">
+                  Discount &amp; Coupon Codes
+                </h3>
                 <button
                   type="button"
                   onClick={() => {
@@ -1592,7 +1582,7 @@ export default function AdminDashboardPage() {
                     </div>
                     <div className="md:col-span-2">
                       <label className="block text-[10px] font-bold uppercase text-[#7A6569] mb-1">
-                        Value ({coupon.type === "percentage" ? "%" : "₹"})
+                        Value
                       </label>
                       <input
                         type="number"
@@ -1651,7 +1641,6 @@ export default function AdminDashboardPage() {
                           setStore({ ...store, coupons: copy });
                         }}
                         className="accent-[#5B1924]"
-                        title="Active"
                       />
                       <button
                         type="button"
@@ -1686,244 +1675,616 @@ export default function AdminDashboardPage() {
         )}
 
         {/* =========================================================
-            TAB 4: CUSTOMER ORDERS & BRIEFS
+            TAB 4: ORDERS, 3D PROOFS, PHOTOS & GROUP WISHES
            ========================================================= */}
         {activeTab === "orders" && (
-          <div className="space-y-4">
+          <div className="space-y-5">
             <div>
               <h2 className="font-serif-editorial text-3xl font-semibold">
-                Customer 3D Magazine Briefs &amp; Orders
+                Orders, Client Photos, 3D Proofs &amp; Group Wishes
               </h2>
               <p className="text-xs text-[#665559]">
-                Every brief submitted from the 3D Configurator lands here with
-                cover choices, privacy flags, and Google Drive photo folders.
+                Download customer photos &amp; friend wishes, verify UPI
+                screenshots, upload interactive 3D draft proofs, and share
+                tracking links.
               </p>
             </div>
 
-            {store.orders.length === 0 ? (
-              <div className="rounded-3xl bg-white border border-[#E6D7C9] p-12 text-center text-sm text-[#6E5C60]">
-                No customer briefs yet. Try submitting one from the 3D Studio!
-              </div>
-            ) : (
-              <div className="space-y-4">
-                {store.orders.map((order, idx) => (
-                  <div
-                    key={order.id}
-                    className="rounded-3xl bg-white border border-[#E6D7C9] p-6 space-y-4 shadow-sm"
-                  >
-                    <div className="flex flex-wrap items-start justify-between gap-4">
-                      <div>
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-mono text-xs font-bold text-[#5B1924] bg-[#FAF1F2] px-2.5 py-0.5 rounded-full">
-                            {order.id}
-                          </span>
-                          <span className="text-xs text-[#7A666A]">
-                            {new Date(order.createdAt).toLocaleDateString(
-                              "en-IN",
-                              {
-                                day: "numeric",
-                                month: "short",
-                                year: "numeric",
-                              }
-                            )}
-                          </span>
-                          {order.keepPrivate && (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-[#241A1D] text-[#F4D6DA] px-2.5 py-0.5 text-[10px] font-bold">
-                              <Lock className="w-3 h-3" /> Private Vault (Do Not
-                              Post)
-                            </span>
-                          )}
-                        </div>
-                        <h3 className="font-serif-editorial text-2xl font-semibold mt-1">
-                          {order.customerName} •{" "}
-                          <span className="text-[#7D2938]">
-                            {order.occasion}
-                          </span>
-                        </h3>
-                        <p className="text-xs text-[#5E4D51]">
-                          Phone / WhatsApp: <strong>{order.phone}</strong>
-                          {order.occasionDate
-                            ? ` • Target Date: ${order.occasionDate}`
-                            : ""}
-                        </p>
-                      </div>
+            {store.orders.map((order, idx) => (
+              <div
+                key={order.id}
+                className="rounded-3xl bg-white border border-[#E6D7C9] p-5 sm:p-6 space-y-5 shadow-sm"
+              >
+                <div className="flex flex-wrap items-start justify-between gap-4">
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-mono text-xs font-bold text-[#5B1924] bg-[#FAF1F2] px-2.5 py-0.5 rounded-full">
+                        {order.id}
+                      </span>
+                      {order.keepPrivate && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-[#241A1D] text-[#F4D6DA] px-2.5 py-0.5 text-[10px] font-bold">
+                          <Lock className="w-3 h-3" /> Private Vault
+                        </span>
+                      )}
+                      {order.proofStatus === "approved_for_print" && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 text-emerald-800 px-2.5 py-0.5 text-[10px] font-bold">
+                          <CheckCircle2 className="w-3 h-3" /> 3D Proof Approved
+                          for Print!
+                        </span>
+                      )}
+                    </div>
+                    <h3 className="font-serif-editorial text-2xl font-semibold mt-1">
+                      {order.customerName} •{" "}
+                      <span className="text-[#7D2938]">{order.occasion}</span>
+                    </h3>
+                    <p className="text-xs text-[#5E4D51]">
+                      Phone: <strong>{order.phone}</strong> (4-digit PIN:{" "}
+                      <code className="font-mono font-bold">
+                        {order.phone.replace(/\D/g, "").slice(-4)}
+                      </code>
+                      )
+                      {order.occasionDate
+                        ? ` • Target: ${order.occasionDate}`
+                        : ""}
+                      {order.pinCode ? ` • PIN: ${order.pinCode}` : ""}
+                    </p>
+                  </div>
 
-                      <div className="flex items-center gap-3">
-                        <select
-                          value={order.status}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <select
+                      value={order.status}
+                      onChange={(e) => {
+                        const copy = [...store.orders];
+                        copy[idx] = {
+                          ...order,
+                          status: e.target.value as OrderStatus,
+                        };
+                        persistStore(
+                          { ...store, orders: copy },
+                          `Order ${order.id} status updated!`
+                        );
+                      }}
+                      className="rounded-full border border-[#DCCAB9] bg-[#FAF6F0] px-3.5 py-1.5 text-xs font-semibold"
+                    >
+                      <option value="new">New Inquiry</option>
+                      <option value="contacted">Confirmed / Paid</option>
+                      <option value="designing">In Layout Design</option>
+                      <option value="proof_sent">3D Proof Sent</option>
+                      <option value="printed_shipped">Printed &amp; Shipped</option>
+                    </select>
+
+                    <Link
+                      href={`/order/${order.id}`}
+                      target="_blank"
+                      className="inline-flex items-center gap-1 rounded-full border border-[#DCCAB9] bg-white px-3.5 py-1.5 text-xs font-semibold hover:border-[#5B1924]"
+                    >
+                      Client Portal <ExternalLink className="w-3 h-3" />
+                    </Link>
+
+                    <button
+                      type="button"
+                      onClick={() => exportOrderBundle(order)}
+                      className="inline-flex items-center gap-1 rounded-full bg-[#FAF2F4] border border-[#E6C3CA] px-3.5 py-1.5 text-xs font-semibold text-[#5B1924]"
+                    >
+                      <Download className="w-3 h-3" /> Export Brief &amp; Wishes
+                    </button>
+
+                    <a
+                      href={`https://wa.me/91${order.phone
+                        .replace(/\D/g, "")
+                        .slice(-10)}?text=${encodeURIComponent(
+                        `Hi ${order.customerName}! 🩷 Here is your live 3D Proof & Order Tracker link for ${order.id} (${order.designTitle}): ${
+                          typeof window !== "undefined"
+                            ? window.location.origin
+                            : "https://the-memory-edit.vercel.app"
+                        }/order/${order.id}`
+                      )}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="rounded-full bg-emerald-700 text-white px-4 py-1.5 text-xs font-semibold hover:bg-emerald-800"
+                    >
+                      WhatsApp Client
+                    </a>
+                  </div>
+                </div>
+
+                {/* Spec + Payment + Photos Summary */}
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 rounded-2xl bg-[#FAF6F0] border border-[#ECE1D5] p-4 text-xs">
+                  <div>
+                    <p className="font-bold uppercase text-[10px] text-[#7A6569]">
+                      Edition &amp; Cover
+                    </p>
+                    <p className="font-semibold mt-0.5">
+                      {order.designTitle} ({order.packageName} •{" "}
+                      {order.totalPages}P)
+                    </p>
+                    <p className="text-[#4F3F43] mt-0.5">
+                      “{order.customCoverTitle}”
+                    </p>
+                    <p className="font-serif-editorial text-2xl font-bold text-[#5B1924] mt-1">
+                      ₹{order.finalTotal.toLocaleString("en-IN")}
+                    </p>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <p className="font-bold uppercase text-[10px] text-[#7A6569]">
+                      Photos &amp; Story Notes
+                    </p>
+                    <p className="text-[#4F3F43] line-clamp-2">
+                      {order.storyNotes || "No extra story notes."}
+                    </p>
+                    <div className="flex flex-wrap gap-2 pt-0.5">
+                      {order.driveLink && (
+                        <a
+                          href={order.driveLink}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1 text-[#5B1924] font-semibold underline"
+                        >
+                          <FolderOpen className="w-3.5 h-3.5" /> Drive Folder
+                        </a>
+                      )}
+                      {(order.uploadedPhotos?.length || 0) > 0 && (
+                        <span className="font-semibold text-emerald-800">
+                          📸 {order.uploadedPhotos?.length} Direct Photos
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <p className="font-bold uppercase text-[10px] text-[#7A6569]">
+                      UPI Payment &amp; Courier
+                    </p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <label className="inline-flex items-center gap-1.5 font-semibold text-emerald-800 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(order.paymentVerified)}
                           onChange={(e) => {
                             const copy = [...store.orders];
                             copy[idx] = {
                               ...order,
-                              status: e.target.value as OrderStatus,
+                              paymentVerified: e.target.checked,
                             };
-                            const next = { ...store, orders: copy };
-                            persistStore(next, `Order ${order.id} updated!`);
+                            persistStore(
+                              { ...store, orders: copy },
+                              "Payment verification updated!"
+                            );
                           }}
-                          className="rounded-full border border-[#DCCAB9] bg-[#FAF6F0] px-4 py-1.5 text-xs font-semibold"
-                        >
-                          <option value="new">New Inquiry</option>
-                          <option value="contacted">Contacted / Paid</option>
-                          <option value="designing">In Layout Design</option>
-                          <option value="proof_sent">Digital Proof Sent</option>
-                          <option value="printed_shipped">
-                            Printed &amp; Shipped
-                          </option>
-                        </select>
-
+                          className="accent-emerald-700"
+                        />
+                        Payment Verified
+                      </label>
+                      {order.paymentScreenshotUrl && (
                         <a
-                          href={`https://wa.me/91${order.phone
-                            .replace(/\D/g, "")
-                            .slice(-10)}?text=${encodeURIComponent(
-                            `Hi ${order.customerName}! 🩷 Thank you for customizing your magazine (${order.id} — ${order.designTitle}) with The Memory Edit!`
-                          )}`}
+                          href={order.paymentScreenshotUrl}
                           target="_blank"
                           rel="noreferrer"
-                          className="rounded-full bg-emerald-700 text-white px-4 py-1.5 text-xs font-semibold hover:bg-emerald-800 transition"
+                          className="underline font-semibold text-[#5B1924]"
                         >
-                          WhatsApp Reply
+                          View UPI Screenshot ↗
                         </a>
-                      </div>
+                      )}
                     </div>
 
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4 rounded-2xl bg-[#FAF6F0] border border-[#ECE1D5] p-4 text-xs">
-                      <div>
-                        <p className="font-bold uppercase text-[10px] text-[#7A6569]">
-                          3D Edition &amp; Cover
-                        </p>
-                        <p className="font-semibold mt-0.5">
-                          {order.designTitle} ({order.packageName} •{" "}
-                          {order.totalPages} Pages)
-                        </p>
-                        <div className="flex items-center gap-2 mt-1">
-                          <span
-                            style={{ backgroundColor: order.coverColor }}
-                            className="h-3.5 w-3.5 rounded-full border border-black/20 shrink-0"
-                          />
-                          <span className="truncate">
-                            “{order.customCoverTitle}”
-                          </span>
-                        </div>
-                      </div>
-
-                      <div>
-                        <p className="font-bold uppercase text-[10px] text-[#7A6569]">
-                          Story Notes &amp; Photos
-                        </p>
-                        <p className="text-[#4F3F43] mt-0.5 line-clamp-2">
-                          {order.storyNotes || "No extra notes submitted."}
-                        </p>
-                        {order.driveLink && (
-                          <a
-                            href={order.driveLink}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="inline-flex items-center gap-1 text-[#5B1924] font-semibold underline mt-1"
-                          >
-                            <FolderOpen className="w-3.5 h-3.5" /> Open Google
-                            Drive Folder
-                          </a>
-                        )}
-                      </div>
-
-                      <div className="md:text-right">
-                        <p className="font-bold uppercase text-[10px] text-[#7A6569]">
-                          Quote Summary
-                        </p>
-                        <p className="text-[#5F4E52] mt-0.5">
-                          Subtotal: ₹{order.subtotal.toLocaleString("en-IN")}
-                          {order.discountAmount > 0
-                            ? ` • Promo (${order.couponCode}): -₹${order.discountAmount}`
-                            : ""}
-                        </p>
-                        <p className="font-serif-editorial text-2xl font-bold text-[#5B1924] mt-0.5">
-                          ₹{order.finalTotal.toLocaleString("en-IN")}
-                        </p>
-                      </div>
+                    <div className="flex gap-1.5">
+                      <input
+                        type="text"
+                        value={order.courierName || ""}
+                        onChange={(e) => {
+                          const copy = [...store.orders];
+                          copy[idx] = { ...order, courierName: e.target.value };
+                          setStore({ ...store, orders: copy });
+                        }}
+                        placeholder="Courier (e.g. Delhivery)"
+                        className="w-1/2 rounded-lg border border-[#DFCFC1] bg-white px-2.5 py-1 text-[11px]"
+                      />
+                      <input
+                        type="text"
+                        value={order.trackingNumber || ""}
+                        onChange={(e) => {
+                          const copy = [...store.orders];
+                          copy[idx] = {
+                            ...order,
+                            trackingNumber: e.target.value,
+                          };
+                          setStore({ ...store, orders: copy });
+                        }}
+                        placeholder="Tracking #"
+                        className="w-1/2 rounded-lg border border-[#DFCFC1] bg-white px-2.5 py-1 text-[11px]"
+                      />
                     </div>
                   </div>
-                ))}
+                </div>
+
+                {/* Direct Uploaded Photos Strip */}
+                {order.uploadedPhotos && order.uploadedPhotos.length > 0 && (
+                  <div className="space-y-2">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-[#7D2938]">
+                      Customer Camera-Roll Uploads ({order.uploadedPhotos.length}
+                      )
+                    </p>
+                    <div className="flex items-center gap-2 overflow-x-auto pb-1">
+                      {order.uploadedPhotos.map((ph) => (
+                        <a
+                          key={ph.id}
+                          href={ph.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="shrink-0 w-16 h-16 rounded-xl overflow-hidden border border-[#E5D6C7] bg-white"
+                          title={ph.caption || ph.name}
+                        >
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={ph.url}
+                            alt={ph.name}
+                            className="w-full h-full object-cover"
+                          />
+                        </a>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* 3D Draft Proof Uploader + Client Revision Notes */}
+                <div className="rounded-2xl bg-[#FAF2F4]/70 border border-[#E8CAD1] p-4 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <p className="text-xs font-bold text-[#5B1924]">
+                        Interactive 3D Client Proof ({order.proofPages?.length || 0}{" "}
+                        Pages Uploaded)
+                      </p>
+                      <p className="text-[11px] text-[#6A575B]">
+                        Upload exported magazine draft pages (Page 1 = Cover,
+                        Pages 2..N = Spreads) so the client can flip &amp;
+                        approve in 3D!
+                      </p>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <label className="inline-flex items-center gap-1.5 rounded-full bg-[#5B1924] text-white px-4 py-1.5 text-xs font-semibold cursor-pointer">
+                        {uploadingProofOrderId === order.id ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <ImagePlus className="w-3.5 h-3.5" />
+                        )}
+                        {uploadingProofOrderId === order.id
+                          ? "Uploading Proof..."
+                          : "Upload 3D Proof Pages"}
+                        <input
+                          type="file"
+                          accept="image/*"
+                          multiple
+                          className="hidden"
+                          onChange={(e) =>
+                            handleUploadProofPages(idx, e.target.files)
+                          }
+                        />
+                      </label>
+
+                      {(order.proofPages?.length || 0) > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const copy = [...store.orders];
+                            copy[idx] = {
+                              ...order,
+                              proofPages: [],
+                              proofStatus: "not_uploaded",
+                            };
+                            persistStore(
+                              { ...store, orders: copy },
+                              "Cleared proof pages."
+                            );
+                          }}
+                          className="text-xs text-red-600 hover:underline"
+                        >
+                          Clear
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {order.proofFeedback && order.proofFeedback.length > 0 && (
+                    <div className="space-y-1.5 pt-2 border-t border-[#E6C7CE]">
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-[#7D2938]">
+                        Client Proof Revision Thread:
+                      </p>
+                      {order.proofFeedback.map((fb) => (
+                        <div
+                          key={fb.id}
+                          className="text-xs bg-white rounded-xl px-3 py-2 border border-[#E8D9CC]"
+                        >
+                          <strong className="text-[#5B1924]">
+                            {fb.author === "client" ? "Client" : "Studio"}
+                            {fb.pageNumber ? ` (Page ${fb.pageNumber})` : ""}:
+                          </strong>{" "}
+                          {fb.comment}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Collected Secret Friend Wishes */}
+                {order.friendWishes && order.friendWishes.length > 0 && (
+                  <div className="rounded-2xl bg-white border border-[#E8D8CA] p-4 space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <p className="text-xs font-bold text-[#5B1924] flex items-center gap-1.5">
+                        <Gift className="w-3.5 h-3.5" /> Collected Secret Friend
+                        &amp; Family Wishes ({order.friendWishes.length})
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const allText = (order.friendWishes || [])
+                            .map(
+                              (w) =>
+                                `${w.senderName} (${w.relation}):\n"${w.message}"`
+                            )
+                            .join("\n\n");
+                          navigator.clipboard.writeText(allText).catch(() => {});
+                          showToast("Copied all friend wishes to clipboard!");
+                        }}
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-[#7D2938] hover:underline"
+                      >
+                        <Copy className="w-3 h-3" /> Copy All Letters
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                      {order.friendWishes.map((w) => (
+                        <div
+                          key={w.id}
+                          className="rounded-xl bg-[#FAF6F0] p-3 text-xs space-y-1"
+                        >
+                          <div className="flex items-center justify-between font-semibold text-[#1F191B]">
+                            <span>
+                              {w.senderName} ({w.relation})
+                            </span>
+                            {w.photoUrl && (
+                              <a
+                                href={w.photoUrl}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="text-[#5B1924] underline"
+                              >
+                                Photo ↗
+                              </a>
+                            )}
+                          </div>
+                          <p className="text-[#4F3F43] italic">“{w.message}”</p>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
-            )}
+            ))}
           </div>
         )}
 
         {/* =========================================================
-            TAB 5: BRAND SETTINGS & BACKUP
+            TAB 5: CUSTOMER REVIEWS / LOVE NOTES
+           ========================================================= */}
+        {activeTab === "reviews" && (
+          <div className="space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <h2 className="font-serif-editorial text-3xl font-semibold">
+                  Customer Love Notes &amp; Unboxing Reviews
+                </h2>
+                <p className="text-xs text-[#665559]">
+                  Displayed as 3D taped letter cards on the storefront.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  const newRev: Testimonial = {
+                    id: `rev-${Date.now()}`,
+                    customerName: "New Happy Client",
+                    city: "India",
+                    occasion: "Special Milestone",
+                    editionTitle: "Custom Edition",
+                    quote: "Write the customer's reaction here...",
+                    rating: 5,
+                    privateOrder: false,
+                    active: true,
+                  };
+                  setStore({
+                    ...store,
+                    testimonials: [newRev, ...store.testimonials],
+                  });
+                }}
+                className="inline-flex items-center gap-1.5 rounded-full bg-[#1F191B] text-white px-5 py-2.5 text-xs font-semibold uppercase tracking-wider hover:bg-[#5B1924]"
+              >
+                <Plus className="w-4 h-4" /> Add Review
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+              {store.testimonials.map((rev, idx) => (
+                <div
+                  key={rev.id}
+                  className="rounded-3xl bg-white border border-[#E6D7C9] p-5 space-y-3"
+                >
+                  <div className="flex items-center justify-between text-xs">
+                    <label className="inline-flex items-center gap-1.5 font-semibold">
+                      <input
+                        type="checkbox"
+                        checked={rev.active}
+                        onChange={(e) => {
+                          const copy = [...store.testimonials];
+                          copy[idx] = { ...rev, active: e.target.checked };
+                          setStore({ ...store, testimonials: copy });
+                        }}
+                        className="accent-[#5B1924]"
+                      />
+                      Visible
+                    </label>
+                    <label className="inline-flex items-center gap-1.5 font-semibold text-[#7D2938]">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(rev.privateOrder)}
+                        onChange={(e) => {
+                          const copy = [...store.testimonials];
+                          copy[idx] = {
+                            ...rev,
+                            privateOrder: e.target.checked,
+                          };
+                          setStore({ ...store, testimonials: copy });
+                        }}
+                        className="accent-[#5B1924]"
+                      />
+                      Private Vault Badge
+                    </label>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <input
+                      type="text"
+                      value={rev.customerName}
+                      onChange={(e) => {
+                        const copy = [...store.testimonials];
+                        copy[idx] = { ...rev, customerName: e.target.value };
+                        setStore({ ...store, testimonials: copy });
+                      }}
+                      placeholder="Client Name"
+                      className="rounded-lg border border-[#DFCFC1] px-2.5 py-1.5 text-xs font-semibold"
+                    />
+                    <input
+                      type="text"
+                      value={rev.city}
+                      onChange={(e) => {
+                        const copy = [...store.testimonials];
+                        copy[idx] = { ...rev, city: e.target.value };
+                        setStore({ ...store, testimonials: copy });
+                      }}
+                      placeholder="City"
+                      className="rounded-lg border border-[#DFCFC1] px-2.5 py-1.5 text-xs"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <input
+                      type="text"
+                      value={rev.occasion}
+                      onChange={(e) => {
+                        const copy = [...store.testimonials];
+                        copy[idx] = { ...rev, occasion: e.target.value };
+                        setStore({ ...store, testimonials: copy });
+                      }}
+                      placeholder="Occasion"
+                      className="rounded-lg border border-[#DFCFC1] px-2.5 py-1.5 text-xs"
+                    />
+                    <input
+                      type="text"
+                      value={rev.editionTitle}
+                      onChange={(e) => {
+                        const copy = [...store.testimonials];
+                        copy[idx] = { ...rev, editionTitle: e.target.value };
+                        setStore({ ...store, testimonials: copy });
+                      }}
+                      placeholder="Edition Title"
+                      className="rounded-lg border border-[#DFCFC1] px-2.5 py-1.5 text-xs"
+                    />
+                  </div>
+
+                  <textarea
+                    rows={3}
+                    value={rev.quote}
+                    onChange={(e) => {
+                      const copy = [...store.testimonials];
+                      copy[idx] = { ...rev, quote: e.target.value };
+                      setStore({ ...store, testimonials: copy });
+                    }}
+                    className="w-full rounded-lg border border-[#DFCFC1] px-3 py-2 text-xs"
+                  />
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setStore({
+                        ...store,
+                        testimonials: store.testimonials.filter(
+                          (t) => t.id !== rev.id
+                        ),
+                      })
+                    }
+                    className="text-xs text-red-600 hover:underline"
+                  >
+                    Delete Review
+                  </button>
+                </div>
+              ))}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => persistStore(store, "Customer reviews saved!")}
+              className="rounded-full bg-[#5B1924] text-[#FAF3EC] px-6 py-2.5 text-xs font-semibold uppercase tracking-wider hover:bg-[#431019]"
+            >
+              Save Reviews
+            </button>
+          </div>
+        )}
+
+        {/* =========================================================
+            TAB 6: BRAND, SLOTS, UPI & INSTANT OWNER ALERTS
            ========================================================= */}
         {activeTab === "settings" && (
-          <div className="rounded-3xl bg-white border border-[#E6D7C9] p-6 sm:p-8 space-y-6 max-w-3xl">
-            <div>
-              <h2 className="font-serif-editorial text-3xl font-semibold">
-                Brand Contact &amp; Storefront Settings
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            {/* Brand & Weekly Slots */}
+            <div className="rounded-3xl bg-white border border-[#E6D7C9] p-6 space-y-5">
+              <h2 className="font-serif-editorial text-2xl font-semibold">
+                Brand Contact &amp; Weekly Slot Urgency
               </h2>
-              <p className="text-xs text-[#665559]">
-                Configure Instagram handle, WhatsApp ordering number, and
-                brand copy.
-              </p>
-            </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-semibold mb-1">
-                  Brand Name
-                </label>
-                <input
-                  type="text"
-                  value={store.settings.brandName}
-                  onChange={(e) =>
-                    setStore({
-                      ...store,
-                      settings: {
-                        ...store.settings,
-                        brandName: e.target.value,
-                      },
-                    })
-                  }
-                  className="w-full rounded-xl border border-[#DFCFC1] px-3.5 py-2.5 text-sm"
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold mb-1">
+                    Brand Name
+                  </label>
+                  <input
+                    type="text"
+                    value={store.settings.brandName}
+                    onChange={(e) =>
+                      setStore({
+                        ...store,
+                        settings: {
+                          ...store.settings,
+                          brandName: e.target.value,
+                        },
+                      })
+                    }
+                    className="w-full rounded-xl border border-[#DFCFC1] px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold mb-1">
+                    Instagram Handle (without @)
+                  </label>
+                  <input
+                    type="text"
+                    value={store.settings.instagramHandle}
+                    onChange={(e) =>
+                      setStore({
+                        ...store,
+                        settings: {
+                          ...store.settings,
+                          instagramHandle: e.target.value.replace("@", ""),
+                        },
+                      })
+                    }
+                    className="w-full rounded-xl border border-[#DFCFC1] px-3 py-2 text-sm"
+                  />
+                </div>
               </div>
-              <div>
-                <label className="block text-xs font-semibold mb-1">
-                  Seal Motto / Tagline
-                </label>
-                <input
-                  type="text"
-                  value={store.settings.tagline}
-                  onChange={(e) =>
-                    setStore({
-                      ...store,
-                      settings: { ...store.settings, tagline: e.target.value },
-                    })
-                  }
-                  className="w-full rounded-xl border border-[#DFCFC1] px-3.5 py-2.5 text-sm"
-                />
-              </div>
-            </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="block text-xs font-semibold mb-1">
-                  Instagram Handle (without @)
-                </label>
-                <input
-                  type="text"
-                  value={store.settings.instagramHandle}
-                  onChange={(e) =>
-                    setStore({
-                      ...store,
-                      settings: {
-                        ...store.settings,
-                        instagramHandle: e.target.value.replace("@", ""),
-                      },
-                    })
-                  }
-                  className="w-full rounded-xl border border-[#DFCFC1] px-3.5 py-2.5 text-sm"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold mb-1">
-                  WhatsApp Number (with country code, e.g. 919876543210)
+                  WhatsApp Number (with 91, e.g. 919876543210)
                 </label>
                 <input
                   type="text"
@@ -1937,77 +2298,256 @@ export default function AdminDashboardPage() {
                       },
                     })
                   }
-                  placeholder="Optional — enables direct WhatsApp checkout button"
-                  className="w-full rounded-xl border border-[#DFCFC1] px-3.5 py-2.5 text-sm"
+                  placeholder="Optional — unlocks 1-tap WhatsApp prefill"
+                  className="w-full rounded-xl border border-[#DFCFC1] px-3 py-2 text-sm"
                 />
               </div>
+
+              <div className="grid grid-cols-3 gap-3 pt-2 border-t border-[#EFE4D8]">
+                <div>
+                  <label className="block text-[11px] font-semibold mb-1">
+                    Slots Open
+                  </label>
+                  <input
+                    type="number"
+                    value={store.settings.weeklySlotsRemaining}
+                    onChange={(e) =>
+                      setStore({
+                        ...store,
+                        settings: {
+                          ...store.settings,
+                          weeklySlotsRemaining: Number(e.target.value),
+                        },
+                      })
+                    }
+                    className="w-full rounded-xl border border-[#DFCFC1] px-3 py-2 text-sm font-bold text-[#5B1924]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold mb-1">
+                    Total Weekly
+                  </label>
+                  <input
+                    type="number"
+                    value={store.settings.weeklySlotsTotal}
+                    onChange={(e) =>
+                      setStore({
+                        ...store,
+                        settings: {
+                          ...store.settings,
+                          weeklySlotsTotal: Number(e.target.value),
+                        },
+                      })
+                    }
+                    className="w-full rounded-xl border border-[#DFCFC1] px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold mb-1">
+                    Proof Days
+                  </label>
+                  <input
+                    type="number"
+                    value={store.settings.standardProofDays}
+                    onChange={(e) =>
+                      setStore({
+                        ...store,
+                        settings: {
+                          ...store.settings,
+                          standardProofDays: Number(e.target.value),
+                        },
+                      })
+                    }
+                    className="w-full rounded-xl border border-[#DFCFC1] px-3 py-2 text-sm"
+                  />
+                </div>
+              </div>
             </div>
 
-            <div>
-              <label className="block text-xs font-semibold mb-1">
-                Hero Introduction Copy
-              </label>
-              <textarea
-                rows={2}
-                value={store.settings.subTagline}
-                onChange={(e) =>
-                  setStore({
-                    ...store,
-                    settings: { ...store.settings, subTagline: e.target.value },
-                  })
-                }
-                className="w-full rounded-xl border border-[#DFCFC1] px-3.5 py-2.5 text-sm"
-              />
+            {/* UPI Checkout & Instant Owner Alerts */}
+            <div className="rounded-3xl bg-white border border-[#E6D7C9] p-6 space-y-5">
+              <h2 className="font-serif-editorial text-2xl font-semibold">
+                UPI Checkout &amp; Instant Phone Alerts
+              </h2>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold mb-1">
+                    Your UPI ID (enables live QR &amp; GPay button)
+                  </label>
+                  <input
+                    type="text"
+                    value={store.settings.upiId}
+                    onChange={(e) =>
+                      setStore({
+                        ...store,
+                        settings: { ...store.settings, upiId: e.target.value },
+                      })
+                    }
+                    placeholder="e.g. thememoryedit@okicici"
+                    className="w-full rounded-xl border border-[#DFCFC1] px-3 py-2 text-sm font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold mb-1">
+                    Slot Booking Advance (₹)
+                  </label>
+                  <input
+                    type="number"
+                    value={store.settings.slotAdvanceAmount}
+                    onChange={(e) =>
+                      setStore({
+                        ...store,
+                        settings: {
+                          ...store.settings,
+                          slotAdvanceAmount: Number(e.target.value),
+                        },
+                      })
+                    }
+                    className="w-full rounded-xl border border-[#DFCFC1] px-3 py-2 text-sm font-bold"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-3 pt-2 border-t border-[#EFE4D8]">
+                <p className="text-xs font-bold text-[#7D2938] flex items-center gap-1.5">
+                  <Bell className="w-3.5 h-3.5" /> Instant Order, Proof &amp;
+                  Wish Alerts (Telegram / Webhook)
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <input
+                    type="password"
+                    value={store.settings.telegramBotToken}
+                    onChange={(e) =>
+                      setStore({
+                        ...store,
+                        settings: {
+                          ...store.settings,
+                          telegramBotToken: e.target.value,
+                        },
+                      })
+                    }
+                    placeholder="Telegram Bot Token (optional)"
+                    className="rounded-xl border border-[#DFCFC1] px-3 py-2 text-xs font-mono"
+                  />
+                  <input
+                    type="text"
+                    value={store.settings.telegramChatId}
+                    onChange={(e) =>
+                      setStore({
+                        ...store,
+                        settings: {
+                          ...store.settings,
+                          telegramChatId: e.target.value,
+                        },
+                      })
+                    }
+                    placeholder="Telegram Chat ID (optional)"
+                    className="rounded-xl border border-[#DFCFC1] px-3 py-2 text-xs font-mono"
+                  />
+                </div>
+                <input
+                  type="url"
+                  value={store.settings.notificationWebhookUrl}
+                  onChange={(e) =>
+                    setStore({
+                      ...store,
+                      settings: {
+                        ...store.settings,
+                        notificationWebhookUrl: e.target.value,
+                      },
+                    })
+                  }
+                  placeholder="Or Discord / Slack / Make / Zapier Webhook URL"
+                  className="w-full rounded-xl border border-[#DFCFC1] px-3 py-2 text-xs font-mono"
+                />
+
+                <div className="flex flex-wrap items-center gap-2.5 pt-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      persistStore(
+                        store,
+                        "Slots, UPI & notification settings saved!"
+                      )
+                    }
+                    className="rounded-full bg-[#5B1924] text-[#FAF3EC] px-6 py-2.5 text-xs font-semibold uppercase tracking-wider hover:bg-[#431019]"
+                  >
+                    Save All Settings
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={testingAlert}
+                    onClick={async () => {
+                      setTestingAlert(true);
+                      try {
+                        const res = await fetch("/api/admin/notify-test", {
+                          method: "POST",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({ settings: store.settings }),
+                        });
+                        const data = await res.json();
+                        if (data.sentTelegram || data.sentWebhook) {
+                          showToast("✓ Test notification delivered!");
+                        } else {
+                          showToast(
+                            "Enter a Telegram Bot Token + Chat ID or Webhook URL first."
+                          );
+                        }
+                      } finally {
+                        setTestingAlert(false);
+                      }
+                    }}
+                    className="rounded-full border border-[#DCCAB9] bg-white px-4 py-2 text-xs font-semibold hover:border-[#5B1924]"
+                  >
+                    {testingAlert ? "Sending..." : "Send Test Alert"}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const blob = new Blob([JSON.stringify(store, null, 2)], {
+                        type: "application/json",
+                      });
+                      const url = URL.createObjectURL(blob);
+                      const a = document.createElement("a");
+                      a.href = url;
+                      a.download = "the-memory-edit-backup.json";
+                      a.click();
+                      URL.revokeObjectURL(url);
+                    }}
+                    className="inline-flex items-center gap-1 rounded-full border border-[#DCCAB9] px-4 py-2 text-xs font-semibold hover:border-[#5B1924]"
+                  >
+                    <Download className="w-3.5 h-3.5" /> Backup JSON
+                  </button>
+                </div>
+              </div>
             </div>
 
-            <div>
-              <label className="block text-xs font-semibold mb-1">
-                Confidentiality / Privacy Pledge Copy
-              </label>
-              <textarea
-                rows={2}
-                value={store.settings.privacyPromise}
-                onChange={(e) =>
-                  setStore({
-                    ...store,
-                    settings: {
-                      ...store.settings,
-                      privacyPromise: e.target.value,
-                    },
-                  })
-                }
-                className="w-full rounded-xl border border-[#DFCFC1] px-3.5 py-2.5 text-sm"
-              />
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-4 pt-4 border-t border-[#ECE0D4]">
+            <div className="lg:col-span-2 rounded-2xl bg-[#FAF2F4] border border-[#E7C6CD] p-4 flex flex-wrap items-center justify-between gap-3 text-xs text-[#5B1924]">
+              <span className="flex items-center gap-2 font-medium">
+                <Truck className="w-4 h-4 shrink-0" /> Need to refresh starter
+                seed data (keeping cloud sync active)?
+              </span>
               <button
                 type="button"
-                onClick={() => persistStore(store, "Brand settings saved!")}
-                className="rounded-full bg-[#5B1924] text-[#FAF3EC] px-6 py-2.5 text-xs font-semibold uppercase tracking-wider hover:bg-[#431019]"
+                onClick={async () => {
+                  const res = await fetch("/api/admin/store", {
+                    method: "PUT",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ resetToDefaults: true }),
+                  });
+                  const data = await res.json();
+                  if (res.ok && data.store) {
+                    setStore(data.store);
+                    showToast("Starter data refreshed with all latest sample portals!");
+                  }
+                }}
+                className="rounded-full bg-white border border-[#DEC0C7] px-4 py-1.5 font-semibold hover:border-[#5B1924]"
               >
-                Save Brand Settings
+                Sync Latest Starter Demo Order &amp; Reviews
               </button>
-
-              <div className="flex items-center gap-3">
-                <button
-                  type="button"
-                  onClick={() => {
-                    const blob = new Blob([JSON.stringify(store, null, 2)], {
-                      type: "application/json",
-                    });
-                    const url = URL.createObjectURL(blob);
-                    const a = document.createElement("a");
-                    a.href = url;
-                    a.download = "the-memory-edit-backup.json";
-                    a.click();
-                    URL.revokeObjectURL(url);
-                  }}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-[#DCCAB9] px-4 py-2 text-xs font-semibold hover:border-[#5B1924]"
-                >
-                  <Download className="w-3.5 h-3.5" /> Export Backup JSON
-                </button>
-              </div>
             </div>
           </div>
         )}

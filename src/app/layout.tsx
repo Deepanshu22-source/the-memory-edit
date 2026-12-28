@@ -26,9 +26,46 @@ const caveat = Caveat({
 });
 
 export const metadata: Metadata = {
-  title: "The Memory Edit | Personalized Keepsake Magazines & Memory Books",
+  metadataBase: new URL("https://the-memory-edit.vercel.app"),
+  title: {
+    default:
+      "The Memory Edit | Personalized Keepsake Magazines & Memory Books India",
+    template: "%s | The Memory Edit",
+  },
   description:
-    "A little magazine, a lifetime of memories. Custom editorial magazines & scrapbook keepsakes designed with love, printed, kraft-sealed, and delivered to your doorstep.",
+    "A little magazine, a lifetime of memories. Custom printed magazines & scrapbook keepsakes for anniversaries, best friends, proposals & birthdays — kraft-sealed and delivered pan-India.",
+  keywords: [
+    "custom magazine gift India",
+    "personalized magazine India",
+    "anniversary magazine gift for parents",
+    "best friend memory book India",
+    "custom newspaper birthday gift India",
+    "The Memory Edit",
+  ],
+  openGraph: {
+    title: "The Memory Edit | Every Memory Deserves a Printed Page",
+    description:
+      "Custom editorial magazines & scrapbook keepsakes handcrafted around your photos, letters & songs — sealed in kraft with our blush TME emblem.",
+    url: "https://the-memory-edit.vercel.app",
+    siteName: "The Memory Edit",
+    locale: "en_IN",
+    type: "website",
+    images: [
+      {
+        url: "/work/anniversary-cover-clean.jpg",
+        width: 680,
+        height: 928,
+        alt: "The Memory Edit — Printed Custom Keepsake Magazine",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "The Memory Edit | Personalized Printed Magazines India",
+    description:
+      "A little magazine, a lifetime of memories — explore real 3D printed editions & customize yours.",
+    images: ["/work/anniversary-cover-clean.jpg"],
+  },
 };
 
 export default function RootLayout({

@@ -13,6 +13,7 @@ export async function GET() {
       packages: store.packages.filter((p) => p.active),
       addons: store.addons.filter((a) => a.active),
       coupons: store.coupons.filter((c) => c.active),
+      testimonials: store.testimonials.filter((t) => t.active),
     },
     {
       headers: {

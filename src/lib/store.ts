@@ -35,15 +35,32 @@ function getSupabaseAdmin() {
 }
 
 function mergeWithDefaults(partial: Partial<StoreData>): StoreData {
+  // Backfill seoSlug on existing cloud designs if missing
+  const mergedDesigns = (
+    Array.isArray(partial.designs)
+      ? partial.designs
+      : DEFAULT_STORE_DATA.designs
+  ).map((d) => {
+    if (d.seoSlug) return d;
+    const match = DEFAULT_STORE_DATA.designs.find((def) => def.id === d.id);
+    return {
+      ...d,
+      seoSlug:
+        match?.seoSlug ||
+        `${d.title
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, "-")
+          .replace(/(^-|-$)/g, "")}-custom-magazine-india`,
+    };
+  });
+
   return {
     settings: { ...DEFAULT_STORE_DATA.settings, ...(partial.settings || {}) },
     promoBanner: {
       ...DEFAULT_STORE_DATA.promoBanner,
       ...(partial.promoBanner || {}),
     },
-    designs: Array.isArray(partial.designs)
-      ? partial.designs
-      : DEFAULT_STORE_DATA.designs,
+    designs: mergedDesigns,
     packages: Array.isArray(partial.packages)
       ? partial.packages
       : DEFAULT_STORE_DATA.packages,
@@ -53,9 +70,31 @@ function mergeWithDefaults(partial: Partial<StoreData>): StoreData {
     coupons: Array.isArray(partial.coupons)
       ? partial.coupons
       : DEFAULT_STORE_DATA.coupons,
-    orders: Array.isArray(partial.orders)
+    testimonials: Array.isArray(partial.testimonials)
+      ? partial.testimonials
+      : DEFAULT_STORE_DATA.testimonials,
+    orders: (Array.isArray(partial.orders)
       ? partial.orders
-      : DEFAULT_STORE_DATA.orders,
+      : DEFAULT_STORE_DATA.orders
+    ).map((ord) => {
+      if (ord.id === "TME-1001" && (!ord.proofPages || ord.proofPages.length === 0)) {
+        const demoOrder = DEFAULT_STORE_DATA.orders[0];
+        return {
+          ...demoOrder,
+          ...ord,
+          status: ord.status === "designing" ? "proof_sent" : ord.status,
+          proofStatus: ord.proofStatus || demoOrder.proofStatus,
+          proofPages: demoOrder.proofPages,
+          proofFeedback: ord.proofFeedback?.length
+            ? ord.proofFeedback
+            : demoOrder.proofFeedback,
+          friendWishes: ord.friendWishes?.length
+            ? ord.friendWishes
+            : demoOrder.friendWishes,
+        };
+      }
+      return ord;
+    }),
   };
 }
 
