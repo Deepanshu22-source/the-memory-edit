@@ -1,0 +1,371 @@
+{
+  "settings": {
+    "brandName": "The Memory Edit",
+    "tagline": "Every Memory Deserves a Page",
+    "subTagline": "A little magazine, a lifetime of memories 🩷 — personalized magazines & memory books made with love, designed just for you, and delivered in our signature TME kraft-sealed sleeves.",
+    "instagramHandle": "the.memoryedit.in",
+    "whatsappNumber": "",
+    "extraSpreadPrice": 150,
+    "shippingNote": "Printed with love, hand-packed in brown kraft envelopes sealed with our circular blush TME sticker, and delivered pan-India.",
+    "privacyPromise": "A little reminder that your memories are yours to share, not ours. 🤍 Enable Private Vault on any order and we will never post a single page online."
+  },
+  "promoBanner": {
+    "enabled": true,
+    "badge": "STUDIO OFFER",
+    "message": "Celebrate your story — Enjoy 15% OFF on Classic & Heirloom Printed Editions",
+    "couponCode": "MEMORY15"
+  },
+  "designs": [
+    {
+      "id": "anniversary-edition",
+      "title": "The Anniversary Edition",
+      "subtitle": "VOL. 1 | DEC 2026 • 25 YEARS OF US, A LIFETIME TO GO",
+      "category": "Anniversary",
+      "tagline": "Made for each other — a story written in love.",
+      "description": "Actual printed keepsake from @the.memoryedit.in: deep crimson cover with wax-seal emblem & satin bow, wedding flashback ('Dec 11, 2001'), 'My Papa, My Forever Hero', 'My Mummy, My First Home', 'My Forever Therapy' cutout spread, wax-sealed daughter's letter, and 'Jab Koi Baat Bigad Jaye' Spotify lyric spread.",
+      "coverImage": "/work/anniversary-cover-clean.jpg",
+      "backCoverImage": "/work/anniversary-12.jpg",
+      "fullBleedCover": true,
+      "instagramUrl": "https://www.instagram.com/p/DgPeXy2o0E2/",
+      "coverBg": "#8D2A32",
+      "accentColor": "#FAF2EA",
+      "spineColor": "#631920",
+      "badge": "Real Client Edition • 12 Slides",
+      "startingPrice": 1499,
+      "recommendedPages": 20,
+      "active": true,
+      "featured": true,
+      "spreads": [
+        {
+          "id": "ann-1",
+          "pageLabel": "SPREAD 01 • OPENING TRIBUTE",
+          "heading": "The Two Behind My World & Back to Where It All Began",
+          "handwrittenNote": "December 11, 2001 • And then came me ♡",
+          "storyExcerpt": "Left: Full-bleed dark editorial tribute ('nothing less than our very own Tom and Jerry'). Right: Retro 2001 wedding spread paired with 'And then came me' & burgundy ribbon florals.",
+          "layoutStyle": "editorial",
+          "accentQuote": "Thank you for being my support system, my peace, and my happiest home.",
+          "leftImage": "/work/anniversary-2.jpg",
+          "rightImage": "/work/anniversary-3.jpg"
+        },
+        {
+          "id": "ann-2",
+          "pageLabel": "SPREAD 02 • MUMMA & PAPA",
+          "heading": "My Papa, My Forever Hero • My Mummy, My First Home",
+          "handwrittenNote": "The Cool Dude & The Undefeated Argument Winner ♡",
+          "storyExcerpt": "Dedicated solo scrapbook tributes for Dad ('Cool enough to be my friend, caring enough to be my Papa') and Mom ('Sweet by heart, strong by nature, undefeated in every argument').",
+          "layoutStyle": "scrapbook",
+          "accentQuote": "25 years, one beautiful story.",
+          "leftImage": "/work/anniversary-4.jpg",
+          "rightImage": "/work/anniversary-5.jpg"
+        },
+        {
+          "id": "ann-3",
+          "pageLabel": "SPREAD 03 • CUTOUT COLLAGE",
+          "heading": "MY FOREVER THERAPY & Forever Love",
+          "handwrittenNote": "Two hearts, one beautiful chaos • My Place of Peace",
+          "storyExcerpt": "Deep maroon annotated cutout collage with hand-drawn dashed arrows ('My forever support system', 'I Love Youu!') facing a rose-bouquet ransom-note quote page.",
+          "layoutStyle": "collage",
+          "accentQuote": "You remind me of home, of all the simple things in life.",
+          "leftImage": "/work/anniversary-6.jpg",
+          "rightImage": "/work/anniversary-7.jpg"
+        },
+        {
+          "id": "ann-4",
+          "pageLabel": "SPREAD 04 • LETTER & SOUNDTRACK",
+          "heading": "A Letter to Mumma & Papa • Jab Koi Baat Bigad Jaye",
+          "handwrittenNote": "Signed 'Your little girl ♡' + Spotify lyric spread",
+          "storyExcerpt": "Torn-parchment letter sealed with burgundy wax alongside their custom Spotify waveform player ('Jab Koi Baat Bigad Jaye') and beach memories ('I'll always choose you!').",
+          "layoutStyle": "letter",
+          "accentQuote": "No matter where I go, home will always be you.",
+          "leftImage": "/work/anniversary-8.jpg",
+          "rightImage": "/work/anniversary-11.jpg"
+        }
+      ]
+    },
+    {
+      "id": "the-us-archive",
+      "title": "THE US Archive",
+      "subtitle": "VOL. 1 • A FRIENDSHIP MAGAZINE (SPECIAL EDITION)",
+      "category": "Friendship",
+      "tagline": "Not sisters by blood, best sisters by heart ♡",
+      "description": "Actual printed keepsake from @the.memoryedit.in: blush pastel cover photographed against pink bougainvillea, '02 Our Story' hostel-to-besties filmstrip, 'MY HUMAN MEDICINE' cutout collage, 'THE BIRTHDAY TIMES' newsprint page, 'Photo Dump', and 'Tu Hi Inaam Mera' Spotify player.",
+      "coverImage": "/work/friendship-cover-clean.jpg",
+      "backCoverImage": "/work/friendship-9.jpg",
+      "fullBleedCover": true,
+      "instagramUrl": "https://www.instagram.com/p/DgNcBHjk_-t/",
+      "coverBg": "#E6C6CE",
+      "accentColor": "#231B1E",
+      "spineColor": "#C598A4",
+      "badge": "Most Loved on IG • 9 Slides",
+      "startingPrice": 1299,
+      "recommendedPages": 16,
+      "active": true,
+      "featured": false,
+      "spreads": [
+        {
+          "id": "fr-1",
+          "pageLabel": "SPREAD 01 • ORIGIN & CUTOUTS",
+          "heading": "02 Our Story & MY HUMAN MEDICINE",
+          "handwrittenNote": "double the trouble • my source of happiness • 2 For 1 <3",
+          "storyExcerpt": "Left: 4-frame black photo filmstrip recounting how college hostel lobby mates became lifelong roommates. Right: Die-cut besties collage surrounded by hand-drawn doodle arrows.",
+          "layoutStyle": "collage",
+          "accentQuote": "Some people come into your life and change everything.",
+          "leftImage": "/work/friendship-3.jpg",
+          "rightImage": "/work/friendship-4.jpg"
+        },
+        {
+          "id": "fr-2",
+          "pageLabel": "SPREAD 02 • NEWSPRINT & DUMP",
+          "heading": "THE BIRTHDAY TIMES • Photo Dump",
+          "handwrittenNote": "The Girl of the Year • You Are Enough ♥",
+          "storyExcerpt": "Crumpled grey newspaper feature ('FAST FACTS — Lives In: My Heart') paired with a candid 6-polaroid Photo Dump (Holi colors, monochrome giggles & daisy stickers).",
+          "layoutStyle": "scrapbook",
+          "accentQuote": "100% real, 0% fake, endless memories.",
+          "leftImage": "/work/friendship-5.jpg",
+          "rightImage": "/work/friendship-6.jpg"
+        },
+        {
+          "id": "fr-3",
+          "pageLabel": "SPREAD 03 • FLORAL GRID & SPOTIFY",
+          "heading": "A Moment With Best Friend • Tu Hi Inaam Mera",
+          "handwrittenNote": "16/08/23 ♥ 13/04/26 • Jasleen Royal soundtrack",
+          "storyExcerpt": "Dark olive-brown grid paper collage with torn-edge photos & pink gerbera daisy facing a custom Spotify player card ('Tu Hi Inaam Mera — Jasleen Royal').",
+          "layoutStyle": "letter",
+          "accentQuote": "We didn't realize we were making memories, we just knew we were having fun.",
+          "leftImage": "/work/friendship-7.jpg",
+          "rightImage": "/work/friendship-8.jpg"
+        }
+      ]
+    },
+    {
+      "id": "the-cupid-post",
+      "title": "The Cupid Post — Forever Boy",
+      "subtitle": "SPECIAL EDITION • I CAN'T SAY I DO WITHOUT YOU",
+      "category": "Romantic",
+      "tagline": "Will you be my Forever boy? ♡",
+      "description": "Actual confidential client edition from @the.memoryedit.in: vintage broadsheet-inspired romantic cover ('The Cupid Post — WILL YOU BE MY Forever boy?') tucked in a brown kraft envelope. Kept private inside at the client's request — because your privacy is our priority.",
+      "coverImage": "/work/forever-boy-top.jpg",
+      "backCoverImage": "/work/kraft-envelopes.jpg",
+      "fullBleedCover": true,
+      "instagramUrl": "https://www.instagram.com/reel/DhBN8EqBljt/",
+      "coverBg": "#261D20",
+      "accentColor": "#F6ECE2",
+      "spineColor": "#171113",
+      "badge": "Confidential Reel Edition",
+      "startingPrice": 1599,
+      "recommendedPages": 20,
+      "active": true,
+      "featured": false,
+      "spreads": [
+        {
+          "id": "cupid-1",
+          "pageLabel": "CONFIDENTIAL CLIENT EDITION",
+          "heading": "“Magazine Is So Good, But Customer Said Don’t Post It”",
+          "handwrittenNote": "Your memories are yours to share, not ours 🤍",
+          "storyExcerpt": "This real romantic proposal/couple issue was printed and kraft-sealed under our Private Vault promise — only the top masthead peeking from the kraft sleeve was shared.",
+          "layoutStyle": "editorial",
+          "accentQuote": "I can't say I do without you.",
+          "leftImage": "/work/forever-boy-full.jpg",
+          "rightImage": "/work/kraft-sealing.jpg"
+        },
+        {
+          "id": "cupid-2",
+          "pageLabel": "SAMPLE ROMANTIC SPREADS",
+          "heading": "Cutout Callouts & Shared Soundtrack",
+          "handwrittenNote": "customizable with your own photos, vows & songs ♡",
+          "storyExcerpt": "Pair editorial newspaper mastheads with our signature annotated couple cutouts, wax-sealed love letters, and Spotify song code pages.",
+          "layoutStyle": "letter",
+          "accentQuote": "Your privacy, our priority. Always!",
+          "leftImage": "/work/anniversary-7.jpg",
+          "rightImage": "/work/anniversary-11.jpg"
+        }
+      ]
+    },
+    {
+      "id": "birthday-times-edition",
+      "title": "The Birthday Times",
+      "subtitle": "SOCIETY • THE GIRL / BOY OF THE YEAR ISSUE",
+      "category": "Birthday",
+      "tagline": "Breaking News: A Milestone Worth Celebrating!",
+      "description": "Actual newsprint-meets-scrapbook design from @the.memoryedit.in featuring 'THE BIRTHDAY TIMES' headline cover, playful Fast Facts ('Lives In: My Heart'), polaroid Photo Dumps, secret letters from friends, and Spotify anthem pages.",
+      "coverImage": "/work/birthday-times-clean.jpg",
+      "backCoverImage": "/work/friendship-9.jpg",
+      "fullBleedCover": true,
+      "instagramUrl": "https://www.instagram.com/p/DgNcBHjk_-t/",
+      "coverBg": "#D8D6D2",
+      "accentColor": "#1D1A1B",
+      "spineColor": "#ACA8A2",
+      "badge": "Real Newspaper Layout",
+      "startingPrice": 1399,
+      "recommendedPages": 16,
+      "active": true,
+      "featured": false,
+      "spreads": [
+        {
+          "id": "bday-1",
+          "pageLabel": "SPREAD 01 • HEADLINE & DUMP",
+          "heading": "The Girl of the Year & Candid Photo Dump",
+          "handwrittenNote": "Fast Facts • Born: Iconic • Lives In: My Heart ✨",
+          "storyExcerpt": "Vintage crumpled-newsprint feature celebrating their milestone birthday alongside a 6-photo polaroid collage & daisy stickers.",
+          "layoutStyle": "scrapbook",
+          "accentQuote": "Friends and family gather to share a moment remembered for years.",
+          "leftImage": "/work/friendship-5.jpg",
+          "rightImage": "/work/friendship-6.jpg"
+        },
+        {
+          "id": "bday-2",
+          "pageLabel": "SPREAD 02 • MEMORIES & ANTHEM",
+          "heading": "Cutout Memories & Favorite Anthem",
+          "handwrittenNote": "cheers to all our tomorrows ♡♡",
+          "storyExcerpt": "Annotated full-length cutout collage with inside jokes facing a personalized Spotify player card of their favorite song.",
+          "layoutStyle": "collage",
+          "accentQuote": "Happy Birthday — forever & always.",
+          "leftImage": "/work/friendship-4.jpg",
+          "rightImage": "/work/friendship-8.jpg"
+        }
+      ]
+    }
+  ],
+  "packages": [
+    {
+      "id": "pkg-petite",
+      "name": "The Petite Zine",
+      "tagline": "Sweet, intimate & heartfelt for birthdays or surprises",
+      "pages": 12,
+      "price": 1299,
+      "originalPrice": 1599,
+      "deliveryDays": "5–7 working days",
+      "features": [
+        "12 custom-designed editorial & scrapbook pages",
+        "Up to 25 HD photos + personal notes & song lyrics",
+        "1 full digital proof review & revision round",
+        "Premium print + brown kraft envelope with pink TME seal"
+      ],
+      "popular": false,
+      "active": true
+    },
+    {
+      "id": "pkg-classic",
+      "name": "The Classic Keepsake",
+      "tagline": "Our signature multi-chapter storytelling magazine",
+      "pages": 20,
+      "price": 1999,
+      "originalPrice": 2499,
+      "deliveryDays": "6–8 working days",
+      "features": [
+        "20 bespoke pages (cutout arrows, newsprint, Spotify & letters)",
+        "Up to 45 HD photos, filmstrips & handwritten tributes",
+        "2 digital draft review rounds (font, photo & text tweaks)",
+        "Heavyweight archival print + TME sticker-sealed kraft mailer",
+        "Optional 100% Private Vault confidentiality"
+      ],
+      "popular": true,
+      "active": true
+    },
+    {
+      "id": "pkg-signature",
+      "name": "The Heirloom Archive",
+      "tagline": "Expansive silver-jubilee & milestone coffee-table volume",
+      "pages": 32,
+      "price": 2899,
+      "originalPrice": 3499,
+      "deliveryDays": "7–10 working days",
+      "features": [
+        "32 rich pages across 6+ custom chapters (like our 25th Anniversary Edition)",
+        "Up to 80 HD photos, family letters, timelines & Spotify spreads",
+        "Priority layout curation + flexible proof adjustments",
+        "Luxury cover stock + keepsake kraft gift wrap & blush TME seal",
+        "Complimentary Spotify / QR memory soundtrack spread inside"
+      ],
+      "popular": false,
+      "active": true
+    }
+  ],
+  "addons": [
+    {
+      "id": "addon-privacy",
+      "name": "Private Vault (“Customer Said Don’t Post It”)",
+      "description": "Your memories are yours to share, not ours — zero reels or spreads posted online.",
+      "price": 0,
+      "badge": "Free Promise",
+      "active": true
+    },
+    {
+      "id": "addon-rush",
+      "name": "Express Priority Design & Print",
+      "description": "Fast-track layout draft within 48 hours for urgent gifting dates.",
+      "price": 399,
+      "badge": "Fast Track",
+      "active": true
+    },
+    {
+      "id": "addon-giftbox",
+      "name": "Keepsake Gift Box + Wax Seal & Note Card",
+      "description": "Upgraded rigid gift box over our TME kraft envelope with a handwritten card.",
+      "price": 249,
+      "active": true
+    },
+    {
+      "id": "addon-digital",
+      "name": "Interactive Digital Flipbook + HD PDF Copy",
+      "description": "Shareable private link so loved ones abroad can flip through the issue too.",
+      "price": 199,
+      "active": true
+    }
+  ],
+  "coupons": [
+    {
+      "id": "coup-memory15",
+      "code": "MEMORY15",
+      "type": "percentage",
+      "value": 15,
+      "minOrderAmount": 1500,
+      "label": "15% OFF Studio Launch Offer",
+      "active": true
+    },
+    {
+      "id": "coup-first200",
+      "code": "FIRSTEDIT",
+      "type": "flat",
+      "value": 200,
+      "minOrderAmount": 1200,
+      "label": "Flat ₹200 OFF Your First Magazine",
+      "active": true
+    }
+  ],
+  "orders": [
+    {
+      "id": "TME-1001",
+      "createdAt": "2026-12-16T14:20:00.000Z",
+      "customerName": "Ananya Sharma",
+      "phone": "9876501234",
+      "email": "ananya.s@example.com",
+      "occasion": "Parents' 25th Anniversary",
+      "occasionDate": "2027-01-14",
+      "designId": "anniversary-edition",
+      "designTitle": "The Anniversary Edition",
+      "packageId": "pkg-classic",
+      "packageName": "The Classic Keepsake",
+      "totalPages": 24,
+      "extraPages": 4,
+      "customCoverTitle": "THE ANNIVERSARY EDITION",
+      "customCoverSubtitle": "25 Years of Mumma & Papa • Vol. 01",
+      "coverColor": "#8D2A32",
+      "selectedAddons": [
+        {
+          "id": "addon-privacy",
+          "name": "Private Vault (“Customer Said Don’t Post It”)",
+          "price": 0
+        }
+      ],
+      "keepPrivate": true,
+      "driveLink": "https://drive.google.com/drive/folders/sample-anniversary-folder",
+      "storyNotes": "Include 'My Forever Therapy' cutout spread and 'Jab Koi Baat Bigad Jaye' Spotify page.",
+      "couponCode": "MEMORY15",
+      "subtotal": 2299,
+      "discountAmount": 345,
+      "finalTotal": 1954,
+      "status": "designing"
+    }
+  ]
+}
