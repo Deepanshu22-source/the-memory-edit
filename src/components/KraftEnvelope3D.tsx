@@ -50,7 +50,7 @@ interface KraftEnvelope3DProps {
   coverImage?: string;
 }
 
-export default function KraftEnvelope3D({
+function KraftEnvelope3DInner({
   coverImage = "/work/anniversary-cover-clean.jpg",
 }: KraftEnvelope3DProps) {
   const [unsealed, setUnsealed] = useState(false);
@@ -283,3 +283,6 @@ export default function KraftEnvelope3D({
     </section>
   );
 }
+
+const KraftEnvelope3D = React.memo(KraftEnvelope3DInner);
+export default KraftEnvelope3D;

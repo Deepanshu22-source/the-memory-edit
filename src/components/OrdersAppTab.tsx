@@ -60,7 +60,7 @@ interface OrdersAppTabProps {
   onStartShopping: () => void;
 }
 
-export default function OrdersAppTab({
+function OrdersAppTabInner({
   recentOrders,
   instagramHandle,
   defaultCoverImage,
@@ -383,3 +383,6 @@ export default function OrdersAppTab({
     </div>
   );
 }
+
+const OrdersAppTab = React.memo(OrdersAppTabInner);
+export default OrdersAppTab;

@@ -71,7 +71,7 @@ const REAL_SPREAD_HIGHLIGHTS = [
   },
 ];
 
-export default function RealInstagramShowcase() {
+function RealInstagramShowcaseInner() {
   const [activePhoto, setActivePhoto] = useState<
     (typeof REAL_SPREAD_HIGHLIGHTS)[number] | null
   >(null);
@@ -212,3 +212,6 @@ export default function RealInstagramShowcase() {
     </section>
   );
 }
+
+const RealInstagramShowcase = React.memo(RealInstagramShowcaseInner);
+export default RealInstagramShowcase;

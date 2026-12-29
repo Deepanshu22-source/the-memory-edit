@@ -11,7 +11,7 @@ interface ReviewsSectionProps {
   designs: MagazineDesign[];
 }
 
-export default function ReviewsSection({
+function ReviewsSectionInner({
   testimonials,
   designs,
 }: ReviewsSectionProps) {
@@ -109,3 +109,6 @@ export default function ReviewsSection({
     </section>
   );
 }
+
+const ReviewsSection = React.memo(ReviewsSectionInner);
+export default ReviewsSection;

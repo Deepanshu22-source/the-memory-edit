@@ -69,7 +69,7 @@ interface PersonalProfileTabProps {
   onProfileSignedOut: () => void;
 }
 
-export default function PersonalProfileTab({
+function PersonalProfileTabInner({
   profile,
   profileOrders,
   designs,
@@ -864,3 +864,6 @@ export default function PersonalProfileTab({
     </div>
   );
 }
+
+const PersonalProfileTab = React.memo(PersonalProfileTabInner);
+export default PersonalProfileTab;

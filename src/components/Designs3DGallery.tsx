@@ -21,7 +21,7 @@ interface Designs3DGalleryProps {
   onSelectForCustomize: (design: MagazineDesign) => void;
 }
 
-export default function Designs3DGallery({
+function Designs3DGalleryInner({
   designs,
   onSelectForCustomize,
 }: Designs3DGalleryProps) {
@@ -565,3 +565,6 @@ export default function Designs3DGallery({
     </section>
   );
 }
+
+const Designs3DGallery = React.memo(Designs3DGalleryInner);
+export default Designs3DGallery;

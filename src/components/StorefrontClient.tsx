@@ -1,6 +1,13 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, {
+  startTransition,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import {
@@ -38,16 +45,40 @@ import {
   computeDeliveryEstimate,
   QUICK_METRO_PINS,
 } from "@/lib/deliveryEstimate";
-import ThreeStudioBackdrop from "./ThreeStudioBackdrop";
 import TmeSeal from "./TmeSeal";
-import Designs3DGallery from "./Designs3DGallery";
 import RealInstagramShowcase from "./RealInstagramShowcase";
-import KraftEnvelope3D from "./KraftEnvelope3D";
 import ReviewsSection from "./ReviewsSection";
-import Configurator3D from "./Configurator3D";
-import AppProductDetailSheet from "./AppProductDetailSheet";
-import OrdersAppTab, { SavedAppOrder } from "./OrdersAppTab";
-import PersonalProfileTab, { ProfileSyncedOrder } from "./PersonalProfileTab";
+import type { SavedAppOrder } from "./OrdersAppTab";
+import type { ProfileSyncedOrder } from "./PersonalProfileTab";
+
+function TabSkeleton() {
+  return (
+    <div className="max-w-5xl mx-auto px-3.5 sm:px-8 pt-4 pb-12 space-y-4 animate-pulse">
+      <div className="h-32 rounded-3xl bg-white/80 border border-[#E7D7C9]" />
+      <div className="h-64 rounded-3xl bg-white/75 border border-[#E7D7C9]" />
+    </div>
+  );
+}
+
+const ThreeStudioBackdrop = dynamic(() => import("./ThreeStudioBackdrop"), {
+  ssr: false,
+});
+const Designs3DGallery = dynamic(() => import("./Designs3DGallery"), {
+  loading: () => <TabSkeleton />,
+});
+const KraftEnvelope3D = dynamic(() => import("./KraftEnvelope3D"));
+const Configurator3D = dynamic(() => import("./Configurator3D"), {
+  loading: () => <TabSkeleton />,
+});
+const AppProductDetailSheet = dynamic(() => import("./AppProductDetailSheet"), {
+  loading: () => <TabSkeleton />,
+});
+const OrdersAppTab = dynamic(() => import("./OrdersAppTab"), {
+  loading: () => <TabSkeleton />,
+});
+const PersonalProfileTab = dynamic(() => import("./PersonalProfileTab"), {
+  loading: () => <TabSkeleton />,
+});
 
 type AppTab = "shop" | "shelf3d" | "studio" | "orders" | "profile";
 
@@ -84,6 +115,13 @@ export default function StorefrontClient({
 
   // App Navigation & Filter State (NO search bar per user instruction)
   const [activeTab, setActiveTab] = useState<AppTab>("shop");
+  const [visitedTabs, setVisitedTabs] = useState<Record<AppTab, boolean>>({
+    shop: true,
+    shelf3d: false,
+    studio: false,
+    orders: false,
+    profile: false,
+  });
   const [selectedCategory, setSelectedCategory] = useState<string>("All");
   const [activeProductId, setActiveProductId] = useState<string | null>(null);
 
@@ -214,22 +252,56 @@ export default function StorefrontClient({
     };
   }, [syncLiveStore]);
 
-  // Support deep hashes (#studio, #editions, #orders)
+  // Pre-warm all lazy tab JS chunks + staggered idle pre-mount so even the FIRST tab tap is <2ms
   useEffect(() => {
+    const preloadChunks = () => {
+      import("./Designs3DGallery").catch(() => {});
+      import("./KraftEnvelope3D").catch(() => {});
+      import("./Configurator3D").catch(() => {});
+      import("./OrdersAppTab").catch(() => {});
+      import("./PersonalProfileTab").catch(() => {});
+      import("./AppProductDetailSheet").catch(() => {});
+    };
+
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    timers.push(setTimeout(preloadChunks, 250));
+
+    // Staggered non-blocking background mount during idle frames so first tap has 0ms mount lag
+    const backgroundTabs: AppTab[] = ["profile", "orders", "shelf3d", "studio"];
+    backgroundTabs.forEach((tab, idx) => {
+      timers.push(
+        setTimeout(() => {
+          startTransition(() => {
+            setVisitedTabs((prev) =>
+              prev[tab] ? prev : { ...prev, [tab]: true }
+            );
+          });
+        }, 900 + idx * 450)
+      );
+    });
+
+    return () => {
+      timers.forEach(clearTimeout);
+    };
+  }, []);
+
+  // Support deep hashes (#studio, #editions, #orders, #profile)
+  useEffect(() => {
+    const activateHashTab = (tab: AppTab) => {
+      setActiveProductId(null);
+      setVisitedTabs((prev) => (prev[tab] ? prev : { ...prev, [tab]: true }));
+      setActiveTab(tab);
+    };
     const applyHash = () => {
       const h = window.location.hash.toLowerCase();
       if (h === "#studio") {
-        setActiveProductId(null);
-        setActiveTab("studio");
+        activateHashTab("studio");
       } else if (h === "#editions") {
-        setActiveProductId(null);
-        setActiveTab("shelf3d");
+        activateHashTab("shelf3d");
       } else if (h === "#orders" || h === "#how-it-works") {
-        setActiveProductId(null);
-        setActiveTab("orders");
+        activateHashTab("orders");
       } else if (h === "#profile") {
-        setActiveProductId(null);
-        setActiveTab("profile");
+        activateHashTab("profile");
       }
     };
     applyHash();
@@ -275,23 +347,24 @@ export default function StorefrontClient({
   );
   const totalSlots = Math.max(1, settings.weeklySlotsTotal || 8);
 
-  const switchTab = (tab: AppTab) => {
+  const switchTab = useCallback((tab: AppTab) => {
     setActiveProductId(null);
+    setVisitedTabs((prev) => (prev[tab] ? prev : { ...prev, [tab]: true }));
     setActiveTab(tab);
     if (typeof window !== "undefined") {
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      window.scrollTo(0, 0);
     }
-  };
+  }, []);
 
-  const openProductDetail = (designId: string) => {
+  const openProductDetail = useCallback((designId: string) => {
     setActiveProductId(designId);
     setActiveTab("shop");
     if (typeof window !== "undefined") {
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      window.scrollTo(0, 0);
     }
-  };
+  }, []);
 
-  const saveDeliveryPin = (nextPin: string) => {
+  const saveDeliveryPin = useCallback((nextPin: string) => {
     const clean = nextPin.replace(/\D/g, "").slice(0, 6);
     setDeliveryPin(clean);
     setPinInputDraft(clean);
@@ -304,53 +377,108 @@ export default function StorefrontClient({
     if (clean.length === 6 || clean.length === 0) {
       setPinModalOpen(false);
     }
-  };
+  }, []);
 
-  const toggleWishlist = (designId: string) => {
-    setWishlistIds((prev) => {
-      const next = prev.includes(designId)
-        ? prev.filter((id) => id !== designId)
-        : [...prev, designId];
-      try {
-        localStorage.setItem(WISHLIST_STORAGE_KEY, JSON.stringify(next));
-      } catch {
-        // Ignore storage error
-      }
-      if (customerProfile) {
-        fetch("/api/profile", {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ wishlist: next }),
-        }).catch(() => {});
-      }
-      return next;
-    });
-  };
+  const hasCustomerSession = Boolean(customerProfile);
 
-  const handleOrderCreated = (order: OrderInquiry, coverImage?: string) => {
-    const summary: SavedAppOrder = {
-      id: order.id,
-      createdAt: order.createdAt,
-      designTitle: order.designTitle,
-      packageName: order.packageName,
-      totalPages: order.totalPages,
-      finalTotal: order.finalTotal,
-      coverImage,
-      customerName: order.customerName,
-    };
-    setRecentOrders((prev) => {
-      const next = [summary, ...prev.filter((o) => o.id !== summary.id)].slice(
-        0,
-        12
-      );
-      try {
-        localStorage.setItem(ORDERS_STORAGE_KEY, JSON.stringify(next));
-      } catch {
-        // Ignore storage errors
+  const toggleWishlist = useCallback(
+    (designId: string) => {
+      setWishlistIds((prev) => {
+        const next = prev.includes(designId)
+          ? prev.filter((id) => id !== designId)
+          : [...prev, designId];
+        try {
+          localStorage.setItem(WISHLIST_STORAGE_KEY, JSON.stringify(next));
+        } catch {
+          // Ignore storage error
+        }
+        if (hasCustomerSession) {
+          fetch("/api/profile", {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ wishlist: next }),
+          }).catch(() => {});
+        }
+        return next;
+      });
+    },
+    [hasCustomerSession]
+  );
+
+  const handleOrderCreated = useCallback(
+    (order: OrderInquiry, coverImage?: string) => {
+      const summary: SavedAppOrder = {
+        id: order.id,
+        createdAt: order.createdAt,
+        designTitle: order.designTitle,
+        packageName: order.packageName,
+        totalPages: order.totalPages,
+        finalTotal: order.finalTotal,
+        coverImage,
+        customerName: order.customerName,
+      };
+      setRecentOrders((prev) => {
+        const next = [summary, ...prev.filter((o) => o.id !== summary.id)].slice(
+          0,
+          12
+        );
+        try {
+          localStorage.setItem(ORDERS_STORAGE_KEY, JSON.stringify(next));
+        } catch {
+          // Ignore storage errors
+        }
+        return next;
+      });
+    },
+    []
+  );
+
+  const handleSelectForCustomize = useCallback(
+    (design: MagazineDesign) => {
+      setSelectedDesignId(design.id);
+      switchTab("studio");
+    },
+    [switchTab]
+  );
+
+  const handleStartShopping = useCallback(() => {
+    switchTab("shop");
+  }, [switchTab]);
+
+  const handleCustomizeProductId = useCallback(
+    (id: string) => {
+      setSelectedDesignId(id);
+      switchTab("studio");
+    },
+    [switchTab]
+  );
+
+  const handleProfileAuthenticated = useCallback(
+    (nextProf: CustomerProfile, ords: ProfileSyncedOrder[]) => {
+      setCustomerProfile(nextProf);
+      setProfileOrders(ords);
+      if (nextProf.pinCode) saveDeliveryPin(nextProf.pinCode);
+      if (Array.isArray(nextProf.wishlist)) {
+        setWishlistIds((prev) =>
+          Array.from(new Set([...(nextProf.wishlist || []), ...prev]))
+        );
       }
-      return next;
-    });
-  };
+    },
+    [saveDeliveryPin]
+  );
+
+  const handleProfileUpdated = useCallback(
+    (nextProf: CustomerProfile) => {
+      setCustomerProfile(nextProf);
+      if (nextProf.pinCode) saveDeliveryPin(nextProf.pinCode);
+    },
+    [saveDeliveryPin]
+  );
+
+  const handleProfileSignedOut = useCallback(() => {
+    setCustomerProfile(null);
+    setProfileOrders([]);
+  }, []);
 
   const activePromoCode = promoBanner.couponCode
     ? promoBanner.couponCode.trim()
@@ -419,7 +547,7 @@ export default function StorefrontClient({
                   key={item.id}
                   type="button"
                   onClick={() => switchTab(item.id)}
-                  className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
+                  className={`touch-manipulation inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors duration-150 ${
                     active
                       ? "bg-[#5B1924] text-[#FAF3EC] shadow-sm"
                       : "text-[#4E3E42] hover:text-[#1F191B]"
@@ -600,39 +728,35 @@ export default function StorefrontClient({
       </AnimatePresence>
 
       {/* =====================================================================
-          APP TAB 1: SHOP (E-COMMERCE & GIFT DELIVERY APP HOME OR PRODUCT PAGE)
+          APP TAB 1: SHOP (KEEP-ALIVE MOUNTED FOR INSTANT 0MS RETURN SWITCHING)
           ===================================================================== */}
-      {activeTab === "shop" && (
-        <>
-          {activeProduct ? (
-            <AppProductDetailSheet
-              design={activeProduct}
-              packages={packages}
-              coupons={coupons}
-              settings={settings}
-              testimonials={testimonials}
-              deliveryPin={deliveryPin}
-              onOpenPinPicker={() => setPinModalOpen(true)}
-              clippedCouponCode={clippedCoupon}
-              onClipCoupon={(code) =>
-                setClippedCoupon(code ? code.toUpperCase() : "")
-              }
-              isWishlisted={wishlistIds.includes(activeProduct.id)}
-              onToggleWishlist={() => toggleWishlist(activeProduct.id)}
-              onBack={() => setActiveProductId(null)}
-              onProceedToCustomize={({ designId, packageId, couponCode }) => {
-                setSelectedDesignId(designId);
-                if (packageId) setSelectedPackageId(packageId);
-                if (couponCode !== undefined) setClippedCoupon(couponCode);
-                setActiveProductId(null);
-                setActiveTab("studio");
-                if (typeof window !== "undefined") {
-                  window.scrollTo({ top: 0, behavior: "smooth" });
-                }
-              }}
-            />
-          ) : (
-            <main className="relative z-10 max-w-7xl mx-auto px-3.5 sm:px-8 pt-3 space-y-5 sm:space-y-8">
+      <div className={activeTab === "shop" ? "block" : "hidden"}>
+        {activeProduct ? (
+          <AppProductDetailSheet
+            design={activeProduct}
+            packages={packages}
+            coupons={coupons}
+            settings={settings}
+            testimonials={testimonials}
+            deliveryPin={deliveryPin}
+            onOpenPinPicker={() => setPinModalOpen(true)}
+            clippedCouponCode={clippedCoupon}
+            onClipCoupon={(code) =>
+              setClippedCoupon(code ? code.toUpperCase() : "")
+            }
+            isWishlisted={wishlistIds.includes(activeProduct.id)}
+            onToggleWishlist={() => toggleWishlist(activeProduct.id)}
+            onBack={() => setActiveProductId(null)}
+            onProceedToCustomize={({ designId, packageId, couponCode }) => {
+              setSelectedDesignId(designId);
+              if (packageId) setSelectedPackageId(packageId);
+              if (couponCode !== undefined) setClippedCoupon(couponCode);
+              setActiveProductId(null);
+              switchTab("studio");
+            }}
+          />
+        ) : (
+          <main className="relative z-10 max-w-7xl mx-auto px-3.5 sm:px-8 pt-3 space-y-5 sm:space-y-8">
               {/* 1. CIRCULAR APP CATEGORY ICONS STRIP (Like Nykaa / Blinkit / Amazon — Zero Search Bar!) */}
               <div className="flex items-start gap-3.5 sm:gap-5 overflow-x-auto pb-1 no-scrollbar">
                 <button
@@ -930,6 +1054,8 @@ export default function StorefrontClient({
                                 <img
                                   src={design.coverImage}
                                   alt={design.title}
+                                  decoding="async"
+                                  loading={idx < 4 ? "eager" : "lazy"}
                                   className="w-full h-full object-cover"
                                 />
                               </div>
@@ -1195,92 +1321,79 @@ export default function StorefrontClient({
               </footer>
             </main>
           )}
-        </>
-      )}
+      </div>
 
       {/* =====================================================================
-          APP TAB 2: 3D SHELF & KRAFT UNBOXING SHOWCASE
+          APP TAB 2: 3D SHELF & KRAFT UNBOXING SHOWCASE (KEEP-ALIVE ONCE VISITED)
           ===================================================================== */}
-      {activeTab === "shelf3d" && (
-        <div className="relative z-10">
+      {visitedTabs.shelf3d && (
+        <div
+          className={
+            activeTab === "shelf3d" ? "relative z-10 block" : "hidden"
+          }
+        >
           <Designs3DGallery
             designs={designs}
-            onSelectForCustomize={(design) => {
-              setSelectedDesignId(design.id);
-              switchTab("studio");
-            }}
+            onSelectForCustomize={handleSelectForCustomize}
           />
           <KraftEnvelope3D coverImage={heroDesign?.coverImage} />
         </div>
       )}
 
       {/* =====================================================================
-          APP TAB 3: CUSTOMIZE & CHECKOUT BAG (MOUNTED TO PRESERVE UPLOADS)
+          APP TAB 3: CUSTOMIZE & CHECKOUT BAG (LAZY ON LOAD, KEEP-ALIVE PRESERVES UPLOADS)
           ===================================================================== */}
-      <div className={activeTab === "studio" ? "block" : "hidden"}>
-        <Configurator3D
-          designs={designs}
-          packages={packages}
-          addons={addons}
-          coupons={coupons}
-          settings={settings}
-          selectedDesignId={selectedDesignId}
-          selectedPackageId={selectedPackageId}
-          externalCoupon={clippedCoupon}
-          defaultPinCode={deliveryPin}
-          customerProfile={customerProfile}
-          onOrderCreated={handleOrderCreated}
-        />
-      </div>
-
-      {/* =====================================================================
-          APP TAB 4: MY ORDERS, LIVE TRACKER & GROUP-GIFT WISHES
-          ===================================================================== */}
-      {activeTab === "orders" && (
-        <OrdersAppTab
-          recentOrders={recentOrders}
-          instagramHandle={settings.instagramHandle}
-          defaultCoverImage={heroDesign?.coverImage}
-          onStartShopping={() => switchTab("shop")}
-        />
+      {visitedTabs.studio && (
+        <div className={activeTab === "studio" ? "block" : "hidden"}>
+          <Configurator3D
+            designs={designs}
+            packages={packages}
+            addons={addons}
+            coupons={coupons}
+            settings={settings}
+            selectedDesignId={selectedDesignId}
+            selectedPackageId={selectedPackageId}
+            externalCoupon={clippedCoupon}
+            defaultPinCode={deliveryPin}
+            customerProfile={customerProfile}
+            onOrderCreated={handleOrderCreated}
+          />
+        </div>
       )}
 
       {/* =====================================================================
-          APP TAB 5: PERSONAL CUSTOMER PROFILE, ADDRESS BOOK & WISHLIST
+          APP TAB 4: MY ORDERS, LIVE TRACKER & GROUP-GIFT WISHES (KEEP-ALIVE)
           ===================================================================== */}
-      {activeTab === "profile" && (
-        <PersonalProfileTab
-          profile={customerProfile}
-          profileOrders={profileOrders}
-          designs={designs}
-          wishlistIds={wishlistIds}
-          instagramHandle={settings.instagramHandle}
-          onToggleWishlist={toggleWishlist}
-          onOpenProduct={(id) => openProductDetail(id)}
-          onCustomizeProduct={(id) => {
-            setSelectedDesignId(id);
-            switchTab("studio");
-          }}
-          onProfileAuthenticated={(nextProf, ords) => {
-            setCustomerProfile(nextProf);
-            setProfileOrders(ords);
-            if (nextProf.pinCode) saveDeliveryPin(nextProf.pinCode);
-            if (Array.isArray(nextProf.wishlist)) {
-              const merged = Array.from(
-                new Set([...nextProf.wishlist, ...wishlistIds])
-              );
-              setWishlistIds(merged);
-            }
-          }}
-          onProfileUpdated={(nextProf) => {
-            setCustomerProfile(nextProf);
-            if (nextProf.pinCode) saveDeliveryPin(nextProf.pinCode);
-          }}
-          onProfileSignedOut={() => {
-            setCustomerProfile(null);
-            setProfileOrders([]);
-          }}
-        />
+      {visitedTabs.orders && (
+        <div className={activeTab === "orders" ? "block" : "hidden"}>
+          <OrdersAppTab
+            recentOrders={recentOrders}
+            instagramHandle={settings.instagramHandle}
+            defaultCoverImage={heroDesign?.coverImage}
+            onStartShopping={handleStartShopping}
+          />
+        </div>
+      )}
+
+      {/* =====================================================================
+          APP TAB 5: PERSONAL CUSTOMER PROFILE, ADDRESS BOOK & WISHLIST (KEEP-ALIVE)
+          ===================================================================== */}
+      {visitedTabs.profile && (
+        <div className={activeTab === "profile" ? "block" : "hidden"}>
+          <PersonalProfileTab
+            profile={customerProfile}
+            profileOrders={profileOrders}
+            designs={designs}
+            wishlistIds={wishlistIds}
+            instagramHandle={settings.instagramHandle}
+            onToggleWishlist={toggleWishlist}
+            onOpenProduct={openProductDetail}
+            onCustomizeProduct={handleCustomizeProductId}
+            onProfileAuthenticated={handleProfileAuthenticated}
+            onProfileUpdated={handleProfileUpdated}
+            onProfileSignedOut={handleProfileSignedOut}
+          />
+        </div>
       )}
 
       {/* =====================================================================
@@ -1322,7 +1435,7 @@ export default function StorefrontClient({
                 key={tab.id}
                 type="button"
                 onClick={() => switchTab(tab.id)}
-                className={`relative flex flex-col items-center justify-center gap-0.5 rounded-2xl py-1.5 px-0.5 transition ${
+                className={`touch-manipulation relative flex flex-col items-center justify-center gap-0.5 rounded-2xl py-1.5 px-0.5 transition-colors duration-150 ${
                   active
                     ? "bg-[#5B1924] text-[#FAF3EC] shadow-sm"
                     : "text-[#5D4C50] active:bg-[#F5ECE2]"

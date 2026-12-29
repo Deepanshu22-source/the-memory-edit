@@ -83,7 +83,7 @@ interface Configurator3DProps {
   onOrderCreated?: (order: OrderInquiry, coverImage?: string) => void;
 }
 
-export default function Configurator3D({
+function Configurator3DInner({
   designs,
   packages,
   addons,
@@ -1915,3 +1915,6 @@ export default function Configurator3D({
     </section>
   );
 }
+
+const Configurator3D = React.memo(Configurator3DInner);
+export default Configurator3D;
