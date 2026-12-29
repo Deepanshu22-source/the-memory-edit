@@ -38,6 +38,7 @@ export interface ServicePackage {
   name: string;
   tagline: string;
   pages: number;
+  sides?: number;
   price: number;
   originalPrice?: number;
   deliveryDays: string;
@@ -148,6 +149,8 @@ export interface OrderInquiry {
   packageName: string;
   totalPages: number;
   extraPages: number;
+  copies?: number;
+  shippingCost?: number;
   customCoverTitle: string;
   customCoverSubtitle: string;
   coverColor: string;
@@ -192,6 +195,8 @@ export interface BrandSettings {
   instagramHandle: string;
   whatsappNumber: string;
   extraSpreadPrice: number;
+  shippingCharge?: number;
+  freeShippingBulkQty?: number;
   shippingNote: string;
   privacyPromise: string;
 

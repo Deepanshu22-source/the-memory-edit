@@ -74,23 +74,24 @@ export interface DeliveryEstimateResult {
 
 export function computeDeliveryEstimate(
   pin: string,
-  standardProofDays = 4,
+  standardProofDays = 7,
   expressMode = false
 ): DeliveryEstimateResult {
   const cleanPin = (pin || "").replace(/\D/g, "").slice(0, 6);
   const firstDigit = cleanPin[0];
   const zone =
     cleanPin.length === 6 && firstDigit ? PIN_ZONE_MAP[firstDigit] : null;
-  const transit = zone ? zone.transitDays : 3;
+  // Official timeline: 10–15 days after receiving photos & payment
+  const zoneOffset = zone ? Math.max(0, zone.transitDays - 2) : 1; // 0, 1, or 2 days
 
-  const proofDays = expressMode ? 2 : Math.max(2, standardProofDays || 4);
-  const minTotal = proofDays + transit;
-  const maxTotal = minTotal + 2;
+  const proofDays = expressMode ? 4 : Math.max(5, standardProofDays || 7);
+  const minTotal = expressMode ? 6 + zoneOffset : 10 + zoneOffset;
+  const maxTotal = expressMode ? minTotal + 2 : Math.min(15, minTotal + 3);
 
   return {
     cleanPin,
     isValidPin: Boolean(zone),
-    regionLabel: zone ? zone.region : "Pan-India Doorstep Courier",
+    regionLabel: zone ? zone.region : "PAN-India Doorstep Courier",
     shortLocation: zone ? `${cleanPin} • ${zone.shortCity}` : "Select PIN",
     proofDate: formatShortDate(proofDays),
     earliestDelivery: formatShortDate(minTotal),

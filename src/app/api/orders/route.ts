@@ -45,8 +45,8 @@ export async function POST(req: NextRequest) {
       store.designs[0];
 
     const extraPages = Math.max(0, Number(body.extraPages || 0));
-    const extraSpreads = Math.ceil(extraPages / 2);
-    const extraCost = extraSpreads * store.settings.extraSpreadPrice;
+    const copies = Math.max(1, Math.min(100, Number(body.copies || 1)));
+    const extraCost = extraPages * store.settings.extraSpreadPrice * copies;
 
     const requestedAddonIds: string[] = Array.isArray(body.addonIds)
       ? body.addonIds
@@ -56,7 +56,11 @@ export async function POST(req: NextRequest) {
       .map((a) => ({ id: a.id, name: a.name, price: a.price }));
 
     const addonsTotal = selectedAddons.reduce((sum, a) => sum + a.price, 0);
-    const subtotal = (pkg?.price || 0) + extraCost + addonsTotal;
+    const itemsSubtotal = (pkg?.price || 0) * copies + extraCost + addonsTotal;
+
+    const stdShipping = store.settings.shippingCharge ?? 79;
+    const bulkMin = store.settings.freeShippingBulkQty ?? 3;
+    const shippingCost = copies >= bulkMin ? 0 : stdShipping;
 
     const rawCode = String(body.couponCode || "")
       .trim()
@@ -68,17 +72,18 @@ export async function POST(req: NextRequest) {
       const matched = store.coupons.find(
         (c) => c.active && c.code.toUpperCase() === rawCode
       );
-      if (matched && subtotal >= matched.minOrderAmount) {
+      if (matched && itemsSubtotal >= matched.minOrderAmount) {
         appliedCode = matched.code.toUpperCase();
         discountAmount =
           matched.type === "percentage"
-            ? Math.round((subtotal * matched.value) / 100)
+            ? Math.round((itemsSubtotal * matched.value) / 100)
             : matched.value;
-        discountAmount = Math.min(discountAmount, subtotal);
+        discountAmount = Math.min(discountAmount, itemsSubtotal);
       }
     }
 
-    const finalTotal = Math.max(0, subtotal - discountAmount);
+    const subtotal = itemsSubtotal + shippingCost;
+    const finalTotal = Math.max(0, itemsSubtotal - discountAmount + shippingCost);
     const nextNumber = 1001 + store.orders.length;
     const requestedId = String(body.orderId || "").trim();
     const validCustomId = /^TME-\d{4,6}$/.test(requestedId)
@@ -128,10 +133,12 @@ export async function POST(req: NextRequest) {
       occasionDate: body.occasionDate ? String(body.occasionDate) : undefined,
       designId: design?.id || "custom",
       designTitle: design?.title || "Custom Edition",
-      packageId: pkg?.id || "pkg-classic",
-      packageName: pkg?.name || "Classic Keepsake",
-      totalPages: (pkg?.pages || 20) + extraPages,
+      packageId: pkg?.id || "pkg-8p",
+      packageName: pkg?.name || "8 Pages (16 Sides)",
+      totalPages: (pkg?.pages || 8) + extraPages,
       extraPages,
+      copies,
+      shippingCost,
       customCoverTitle:
         String(body.customCoverTitle || "").trim() ||
         design?.title.toUpperCase() ||

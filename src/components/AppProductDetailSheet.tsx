@@ -116,7 +116,7 @@ export default function AppProductDetailSheet({
     const mrp =
       selectedPkg?.originalPrice && selectedPkg.originalPrice > base
         ? selectedPkg.originalPrice
-        : Math.round(base * 1.25);
+        : Math.round(base / 0.85);
 
     let couponDiscount = 0;
     if (
@@ -294,11 +294,11 @@ export default function AppProductDetailSheet({
               <p className="text-xs text-[#6A585C] mt-0.5">{design.tagline}</p>
             </div>
 
-            {/* Amazon-Style Price + Discount Block */}
+            {/* Amazon-Style Price + 15% Discount Block */}
             <div className="pt-1 border-t border-[#EFE3D7]">
               <div className="flex items-baseline gap-2.5 flex-wrap">
-                <span className="text-sm font-bold text-emerald-700">
-                  −{priceCalc.totalOffPercent}%
+                <span className="rounded-md bg-emerald-700 text-white px-2 py-0.5 text-xs font-bold">
+                  {priceCalc.totalOffPercent}% OFF
                 </span>
                 <span className="font-serif-editorial text-3xl sm:text-4xl font-bold text-[#1F191B]">
                   ₹{priceCalc.finalPrice.toLocaleString("en-IN")}
@@ -310,9 +310,9 @@ export default function AppProductDetailSheet({
                   </span>
                 </span>
               </div>
-              <p className="text-[11px] text-[#665458] mt-0.5">
-                Inclusive of bespoke design, 3D draft proofing &amp; TME
-                kraft-sealed shipping
+              <p className="text-[11px] text-[#665458] mt-1">
+                ✓ Price after 15% discount • +₹{settings.shippingCharge ?? 79}{" "}
+                PAN-India shipping (Free for bulk orders!)
               </p>
             </div>
 
@@ -351,20 +351,22 @@ export default function AppProductDetailSheet({
               </div>
             )}
 
-            {/* Variant Selector: Choose Page Count / Tier (Just like Size on Amazon/Myntra) */}
+            {/* Variant Selector: All 5 Official Packages (Pages & Sides) */}
             <div className="pt-1">
               <div className="flex items-center justify-between mb-2">
                 <span className="text-xs font-bold text-[#1F191B]">
-                  Select Edition Size / Pages:
+                  Pick Your Package:
                 </span>
                 <span className="text-[11px] font-semibold text-[#7D2938]">
-                  {selectedPkg?.pages} Custom Pages
+                  {selectedPkg?.pages} Pages (
+                  {selectedPkg?.sides || (selectedPkg?.pages || 4) * 2} Sides)
                 </span>
               </div>
 
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                 {packages.map((pkg) => {
                   const active = pkg.id === selectedPkg?.id;
+                  const sides = pkg.sides || pkg.pages * 2;
                   return (
                     <button
                       key={pkg.id}
@@ -376,20 +378,29 @@ export default function AppProductDetailSheet({
                           : "border-[#E5D5C7] bg-white hover:border-[#C59BA4]"
                       }`}
                     >
-                      {pkg.popular && (
-                        <span className="inline-block mb-0.5 rounded bg-[#5B1924] text-white px-1.5 py-0.2 text-[8px] font-bold uppercase">
-                          Popular
+                      <div className="flex items-center justify-between gap-1">
+                        <p className="text-xs font-bold text-[#1F191B] leading-tight">
+                          {pkg.pages} Pages
+                        </p>
+                        {pkg.popular && (
+                          <span className="rounded bg-[#5B1924] text-white px-1.5 py-0.5 text-[8px] font-bold uppercase">
+                            Popular
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-[10px] text-[#6E5C60]">
+                        {sides} Printed Sides
+                      </p>
+                      <div className="flex items-baseline gap-1.5 mt-1">
+                        <span className="text-xs sm:text-sm font-bold text-[#5B1924]">
+                          ₹{pkg.price.toLocaleString("en-IN")}
                         </span>
-                      )}
-                      <p className="text-xs font-bold text-[#1F191B] leading-tight truncate">
-                        {pkg.pages} Pages
-                      </p>
-                      <p className="text-[10px] text-[#6E5C60] truncate">
-                        {pkg.name.replace("The ", "")}
-                      </p>
-                      <p className="text-xs font-bold text-[#5B1924] mt-1">
-                        ₹{pkg.price.toLocaleString("en-IN")}
-                      </p>
+                        {pkg.originalPrice && (
+                          <span className="text-[10px] line-through text-[#8B787C]">
+                            ₹{pkg.originalPrice}
+                          </span>
+                        )}
+                      </div>
                     </button>
                   );
                 })}
@@ -424,24 +435,24 @@ export default function AppProductDetailSheet({
             <div className="grid grid-cols-2 gap-2.5">
               <div className="rounded-2xl bg-[#FAF4EC] border border-[#EAE0D4] p-2.5">
                 <p className="text-[10px] font-bold uppercase text-[#7A6569]">
-                  3D Proof Ready
+                  PAN-India Shipping
                 </p>
                 <p className="text-sm font-bold text-[#1F191B] mt-0.5">
-                  By {delivery.proofDate}
+                  ₹{settings.shippingCharge ?? 79}
                 </p>
-                <p className="text-[10px] text-[#6B5A5E]">
-                  Review every page first
+                <p className="text-[10px] text-emerald-700 font-semibold">
+                  Free for bulk orders!
                 </p>
               </div>
               <div className="rounded-2xl bg-[#FAF1F2] border border-[#E8C8CF] p-2.5">
                 <p className="text-[10px] font-bold uppercase text-[#7D2938] flex items-center gap-1">
-                  <Truck className="w-3 h-3" /> Free Delivery
+                  <Truck className="w-3 h-3" /> Delivery Time
                 </p>
                 <p className="text-sm font-bold text-[#5B1924] mt-0.5">
-                  {delivery.deliveryWindow}
+                  10–15 Days
                 </p>
                 <p className="text-[10px] text-[#6B5A5E]">
-                  TME Kraft-Sealed Pack
+                  Est. {delivery.deliveryWindow}
                 </p>
               </div>
             </div>
@@ -588,8 +599,9 @@ export default function AppProductDetailSheet({
             </span>
           </div>
           <p className="text-[10px] font-semibold text-emerald-700 mt-0.5">
-            {selectedPkg?.pages} Pages • Free Delivery by{" "}
-            {delivery.earliestDelivery}
+            {selectedPkg?.pages}P (
+            {selectedPkg?.sides || (selectedPkg?.pages || 4) * 2} Sides) • +₹
+            {settings.shippingCharge ?? 79} Shipping • 10–15 Days
           </p>
         </div>
 

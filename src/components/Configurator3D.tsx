@@ -103,6 +103,7 @@ export default function Configurator3D({
       ""
   );
   const [extraPages, setExtraPages] = useState(0);
+  const [copies, setCopies] = useState(1);
   const [customTitle, setCustomTitle] = useState("");
   const [customSubtitle, setCustomSubtitle] = useState("");
   const [coverColor, setCoverColor] = useState(
@@ -235,14 +236,24 @@ export default function Configurator3D({
   }, [activeDesign, coverColor, dynamicAccentColor]);
 
   const pricing = useMemo(() => {
-    const basePrice = activePackage?.price || 0;
-    const basePages = activePackage?.pages || 20;
-    const extraSpreads = Math.ceil(extraPages / 2);
-    const extraCost = extraSpreads * settings.extraSpreadPrice;
+    const unitPackagePrice = activePackage?.price || 0;
+    const basePages = activePackage?.pages || 8;
+    const baseSides = activePackage?.sides || basePages * 2;
+    const extraSpreads = extraPages; // 1 extra page = 2 extra sides
+    const unitExtraCost = extraSpreads * settings.extraSpreadPrice;
 
     const chosenAddons = addons.filter((a) => selectedAddonIds.includes(a.id));
     const addonsCost = chosenAddons.reduce((sum, a) => sum + a.price, 0);
-    const subtotal = basePrice + extraCost + addonsCost;
+
+    const qty = Math.max(1, copies);
+    const basePrice = unitPackagePrice * qty;
+    const extraCost = unitExtraCost * qty;
+    const itemsSubtotal = basePrice + extraCost + addonsCost;
+
+    const stdShip = settings.shippingCharge ?? 79;
+    const bulkMin = settings.freeShippingBulkQty ?? 3;
+    const isBulkFreeShipping = qty >= bulkMin;
+    const shippingCost = isBulkFreeShipping ? 0 : stdShip;
 
     let discountAmount = 0;
     let matchedCoupon: DiscountCoupon | undefined;
@@ -251,33 +262,45 @@ export default function Configurator3D({
       const found = coupons.find(
         (c) => c.code.toUpperCase() === appliedCouponCode.toUpperCase()
       );
-      if (found && subtotal >= found.minOrderAmount) {
+      if (found && itemsSubtotal >= found.minOrderAmount) {
         matchedCoupon = found;
         discountAmount =
           found.type === "percentage"
-            ? Math.round((subtotal * found.value) / 100)
+            ? Math.round((itemsSubtotal * found.value) / 100)
             : found.value;
-        discountAmount = Math.min(discountAmount, subtotal);
+        discountAmount = Math.min(discountAmount, itemsSubtotal);
       }
     }
 
+    const totalPages = basePages + extraPages;
+    const totalSides = baseSides + extraPages * 2;
+    const subtotal = itemsSubtotal + shippingCost;
+
     return {
+      unitPackagePrice,
+      qty,
       basePrice,
       basePages,
-      totalPages: basePages + extraPages,
+      totalPages,
+      totalSides,
       extraSpreads,
       extraCost,
       chosenAddons,
       addonsCost,
+      shippingCost,
+      isBulkFreeShipping,
       subtotal,
       matchedCoupon,
       discountAmount,
-      finalTotal: Math.max(0, subtotal - discountAmount),
+      finalTotal: Math.max(0, itemsSubtotal - discountAmount + shippingCost),
     };
   }, [
     activePackage,
     extraPages,
+    copies,
     settings.extraSpreadPrice,
+    settings.shippingCharge,
+    settings.freeShippingBulkQty,
     addons,
     selectedAddonIds,
     appliedCouponCode,
@@ -425,8 +448,10 @@ export default function Configurator3D({
       }`,
       ``,
       `📖 Edition Style: ${order.designTitle}`,
-      `📦 Package: ${order.packageName} — ${order.totalPages} Pages${
-        order.extraPages > 0 ? ` (+${order.extraPages} extra pages)` : ""
+      `📦 Package: ${order.packageName} — ${order.totalPages} Pages (${
+        order.totalPages * 2
+      } Sides)${
+        order.copies && order.copies > 1 ? ` × ${order.copies} Copies` : ""
       }`,
       `🖋️ Cover Title: "${order.customCoverTitle}"`,
       `✨ Cover Subtitle: "${order.customCoverSubtitle}"`,
@@ -446,7 +471,12 @@ export default function Configurator3D({
             "en-IN"
           )})`
         : "",
-      `💰 Estimated Total: ₹${order.finalTotal.toLocaleString("en-IN")}`,
+      `🚚 PAN-India Shipping: ${
+        order.shippingCost === 0
+          ? "FREE (Bulk Order!)"
+          : `₹${order.shippingCost ?? settings.shippingCharge ?? 79}`
+      } (Delivery: 10–15 days after photos & payment)`,
+      `💰 Final Total: ₹${order.finalTotal.toLocaleString("en-IN")}`,
       order.paymentOption && order.paymentOption !== "pay_after_dm"
         ? `💳 Payment Mode: ${
             order.paymentOption === "slot_advance"
@@ -519,10 +549,12 @@ export default function Configurator3D({
       pinCode: trimmedPin,
       designId: activeDesign?.id || "custom",
       designTitle: activeDesign?.title || "Custom Edition",
-      packageId: activePackage?.id || "pkg-classic",
-      packageName: activePackage?.name || "The Classic Keepsake",
+      packageId: activePackage?.id || "pkg-8p",
+      packageName: activePackage?.name || "8 Pages (16 Sides)",
       totalPages: pricing.totalPages,
       extraPages,
+      copies: pricing.qty,
+      shippingCost: pricing.shippingCost,
       customCoverTitle:
         customTitle.trim() || activeDesign?.title || "THE MEMORY EDIT",
       customCoverSubtitle:
@@ -575,6 +607,7 @@ export default function Configurator3D({
           designId: activeDesign?.id,
           packageId: activePackage?.id,
           extraPages,
+          copies: pricing.qty,
           customCoverTitle: draftOrder.customCoverTitle,
           customCoverSubtitle: draftOrder.customCoverSubtitle,
           coverColor,
@@ -709,7 +742,11 @@ export default function Configurator3D({
                 {customTitle.trim() || activeDesign.title}
               </p>
               <p className="text-[11px] text-[#6D5A5E] truncate">
-                {activePackage.name} • {pricing.totalPages} Pages
+                {pricing.totalPages} Pages ({pricing.totalSides} Sides)
+                {pricing.qty > 1 ? ` × ${pricing.qty}` : ""} • +
+                {pricing.shippingCost === 0
+                  ? "Free Ship"
+                  : `₹${pricing.shippingCost} Ship`}
               </p>
             </div>
           </div>
@@ -783,7 +820,9 @@ export default function Configurator3D({
             <div className="mt-6 rounded-2xl bg-white/95 border border-[#E8D9CC] p-4 space-y-2.5 text-xs">
               <div className="flex items-center justify-between text-[#3E3033]">
                 <span>
-                  {activePackage.name} ({activePackage.pages} Pages)
+                  {activePackage.pages} Pages (
+                  {activePackage.sides || activePackage.pages * 2} Sides)
+                  {pricing.qty > 1 ? ` × ${pricing.qty} Copies` : ""}
                 </span>
                 <span className="font-semibold">
                   ₹{pricing.basePrice.toLocaleString("en-IN")}
@@ -793,7 +832,7 @@ export default function Configurator3D({
               {extraPages > 0 && (
                 <div className="flex items-center justify-between text-[#5A474B]">
                   <span>
-                    +{extraPages} Extra Pages ({pricing.extraSpreads} Spreads)
+                    +{extraPages} Extra Pages (+{extraPages * 2} Sides)
                   </span>
                   <span>+₹{pricing.extraCost.toLocaleString("en-IN")}</span>
                 </div>
@@ -813,6 +852,21 @@ export default function Configurator3D({
                 </div>
               ))}
 
+              <div className="flex items-center justify-between text-[#5A474B]">
+                <span>PAN-India Shipping</span>
+                <span
+                  className={`font-semibold ${
+                    pricing.shippingCost === 0
+                      ? "text-emerald-700"
+                      : "text-[#1F191B]"
+                  }`}
+                >
+                  {pricing.shippingCost === 0
+                    ? "FREE (Bulk Order!)"
+                    : `+₹${pricing.shippingCost}`}
+                </span>
+              </div>
+
               {pricing.discountAmount > 0 && pricing.matchedCoupon && (
                 <div className="flex items-center justify-between text-emerald-700 font-semibold pt-1 border-t border-dashed border-[#E6D8CB]">
                   <span>Discount ({pricing.matchedCoupon.code})</span>
@@ -825,10 +879,10 @@ export default function Configurator3D({
               <div className="flex items-baseline justify-between pt-2.5 border-t border-[#E5D5C7]">
                 <div>
                   <p className="text-[11px] uppercase tracking-wider font-semibold text-[#7A6469]">
-                    Estimated Keepsake Total
+                    Total (15% OFF Applied)
                   </p>
                   <p className="text-[10px] text-[#8B757A]">
-                    Includes print &amp; kraft-sealed delivery
+                    Delivery: 10–15 days after photos &amp; payment
                   </p>
                 </div>
                 <p className="font-serif-editorial text-3xl font-bold text-[#5B1924]">
@@ -1052,53 +1106,62 @@ export default function Configurator3D({
                     </div>
                   </div>
 
-                  {/* 2. Service Package + Extra Pages Slider */}
+                  {/* 2. Official 5 Packages + Copies Selector (Free Bulk Shipping!) */}
                   <div>
-                    <label className="block text-xs font-bold uppercase tracking-[0.18em] text-[#7D2938] mb-2.5">
-                      02 • Select Service Tier &amp; Page Count
-                    </label>
-                    <div className="grid grid-cols-3 gap-2 sm:gap-3">
+                    <div className="flex items-center justify-between mb-2.5">
+                      <label className="block text-xs font-bold uppercase tracking-[0.18em] text-[#7D2938]">
+                        02 • Pick Your Package (After 15% OFF)
+                      </label>
+                      <span className="text-[10px] font-bold text-emerald-700">
+                        40–60 Photos, Jokes &amp; Lyrics ✨
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 sm:gap-2.5">
                       {packages.map((pkg) => {
                         const active = pkg.id === activePackage.id;
+                        const sides = pkg.sides || pkg.pages * 2;
                         return (
                           <button
                             key={pkg.id}
                             type="button"
                             onClick={() => setPackageId(pkg.id)}
-                            className={`text-left rounded-2xl p-2.5 sm:p-4 border transition relative ${
+                            className={`text-left rounded-2xl p-2.5 sm:p-3.5 border transition relative ${
                               active
                                 ? "border-[#5B1924] bg-[#5B1924] text-[#FAF3EC] shadow-md"
                                 : "border-[#E8DACD] bg-white text-[#1F191B] hover:border-[#C8A5AD]"
                             }`}
                           >
-                            {pkg.popular && (
-                              <span
-                                className={`inline-block mb-1 rounded-full px-1.5 py-0.5 text-[8px] sm:text-[9px] font-bold uppercase tracking-wider ${
-                                  active
-                                    ? "bg-[#F4D6DA] text-[#5B1924]"
-                                    : "bg-[#F4D6DA]/80 text-[#5B1924]"
-                                }`}
-                              >
-                                Popular
-                              </span>
-                            )}
-                            <p className="font-serif-editorial text-sm sm:text-xl font-semibold leading-tight line-clamp-1">
-                              {pkg.name.replace("The ", "")}
-                            </p>
+                            <div className="flex items-center justify-between gap-1">
+                              <p className="font-serif-editorial text-base sm:text-lg font-semibold leading-tight">
+                                {pkg.pages} Pages
+                              </p>
+                              {pkg.popular && (
+                                <span
+                                  className={`rounded-full px-1.5 py-0.5 text-[8px] font-bold uppercase tracking-wider ${
+                                    active
+                                      ? "bg-[#F4D6DA] text-[#5B1924]"
+                                      : "bg-[#F4D6DA]/80 text-[#5B1924]"
+                                  }`}
+                                >
+                                  Popular
+                                </span>
+                              )}
+                            </div>
                             <p
                               className={`text-[10px] sm:text-xs mt-0.5 ${
                                 active ? "text-[#F4D6DA]" : "text-[#7A6569]"
                               }`}
                             >
-                              {pkg.pages} Pages
+                              ({sides} Sides)
                             </p>
-                            <div className="mt-1.5 flex flex-wrap items-baseline gap-1">
+                            <div className="mt-1.5 flex flex-wrap items-baseline gap-1.5">
                               <span className="text-sm sm:text-lg font-bold">
                                 ₹{pkg.price.toLocaleString("en-IN")}
                               </span>
                               {pkg.originalPrice &&
                                 pkg.originalPrice > pkg.price && (
-                                  <span className="hidden sm:inline text-xs line-through opacity-65">
+                                  <span className="text-[10px] sm:text-xs line-through opacity-65">
                                     ₹{pkg.originalPrice.toLocaleString("en-IN")}
                                   </span>
                                 )}
@@ -1108,27 +1171,38 @@ export default function Configurator3D({
                       })}
                     </div>
 
-                    {/* Extra Spreads Slider */}
-                    <div className="mt-3 rounded-2xl bg-[#FAF4EC] border border-[#EAE0D3] p-3.5">
-                      <div className="flex items-center justify-between text-[11px] sm:text-xs font-medium text-[#3B2D30] mb-1.5">
-                        <span>
-                          Extra pages:{" "}
-                          <strong className="text-[#5B1924]">
-                            +{extraPages} pages
-                          </strong>{" "}
-                          (Total: {pricing.totalPages}p)
-                        </span>
-                        <span>₹{settings.extraSpreadPrice}/spread</span>
+                    {/* Copies / Bulk Free Shipping Bar */}
+                    <div className="mt-3 rounded-2xl bg-[#FAF4EC] border border-[#EAE0D3] p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                      <div>
+                        <p className="text-xs font-bold text-[#1F191B]">
+                          Number of Copies{" "}
+                          <span className="font-normal text-[#6B5A5E]">
+                            (₹{settings.shippingCharge ?? 79} PAN-India shipping
+                            •{" "}
+                            <strong className="text-emerald-700">
+                              Free on {settings.freeShippingBulkQty ?? 3}+ bulk!
+                            </strong>
+                            )
+                          </span>
+                        </p>
                       </div>
-                      <input
-                        type="range"
-                        min={0}
-                        max={20}
-                        step={2}
-                        value={extraPages}
-                        onChange={(e) => setExtraPages(Number(e.target.value))}
-                        className="w-full accent-[#5B1924] cursor-pointer"
-                      />
+
+                      <div className="inline-flex items-center gap-1.5 self-start sm:self-auto">
+                        {[1, 2, 3, 5].map((num) => (
+                          <button
+                            key={num}
+                            type="button"
+                            onClick={() => setCopies(num)}
+                            className={`rounded-xl px-3 py-1.5 text-xs font-bold border transition ${
+                              copies === num
+                                ? "bg-[#5B1924] text-white border-[#5B1924]"
+                                : "bg-white text-[#3D2E31] border-[#DFCEC0]"
+                            }`}
+                          >
+                            {num === 3 ? "3 (Free Ship)" : num === 5 ? "5+" : num}
+                          </button>
+                        ))}
+                      </div>
                     </div>
                   </div>
 
@@ -1554,18 +1628,14 @@ export default function Configurator3D({
                   <div className="lg:hidden rounded-2xl bg-[#FAF6F0] border border-[#E8D9CC] p-3.5 space-y-1.5 text-xs">
                     <div className="flex justify-between text-[#3E3033]">
                       <span>
-                        {activePackage.name} ({activePackage.pages}p)
+                        {activePackage.pages} Pages (
+                        {activePackage.sides || activePackage.pages * 2} Sides)
+                        {pricing.qty > 1 ? ` × ${pricing.qty}` : ""}
                       </span>
                       <span className="font-semibold">
                         ₹{pricing.basePrice.toLocaleString("en-IN")}
                       </span>
                     </div>
-                    {extraPages > 0 && (
-                      <div className="flex justify-between text-[#5A474B]">
-                        <span>+{extraPages} Extra Pages</span>
-                        <span>+₹{pricing.extraCost.toLocaleString("en-IN")}</span>
-                      </div>
-                    )}
                     {pricing.addonsCost > 0 && (
                       <div className="flex justify-between text-[#5A474B]">
                         <span>Selected Add-ons</span>
@@ -1574,6 +1644,20 @@ export default function Configurator3D({
                         </span>
                       </div>
                     )}
+                    <div className="flex justify-between text-[#5A474B]">
+                      <span>PAN-India Shipping</span>
+                      <span
+                        className={
+                          pricing.shippingCost === 0
+                            ? "font-bold text-emerald-700"
+                            : "font-semibold"
+                        }
+                      >
+                        {pricing.shippingCost === 0
+                          ? "FREE (Bulk!)"
+                          : `+₹${pricing.shippingCost}`}
+                      </span>
+                    </div>
                     {pricing.discountAmount > 0 && pricing.matchedCoupon && (
                       <div className="flex justify-between text-emerald-700 font-semibold">
                         <span>Promo ({pricing.matchedCoupon.code})</span>
@@ -1583,9 +1667,14 @@ export default function Configurator3D({
                       </div>
                     )}
                     <div className="flex justify-between items-baseline pt-2 border-t border-[#E5D5C7]">
-                      <span className="font-bold text-[#1F191B]">
-                        Estimated Total
-                      </span>
+                      <div>
+                        <span className="font-bold text-[#1F191B] block">
+                          Total (15% OFF Applied)
+                        </span>
+                        <span className="text-[10px] text-[#7A6569]">
+                          Delivery: 10–15 days after photos &amp; payment
+                        </span>
+                      </div>
                       <span className="font-serif-editorial text-2xl font-bold text-[#5B1924]">
                         ₹{pricing.finalTotal.toLocaleString("en-IN")}
                       </span>

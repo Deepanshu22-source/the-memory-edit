@@ -1686,7 +1686,7 @@ export default function AdminDashboardPage() {
                   </button>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3.5">
                   {store.packages.map((pkg) => (
                     <div
                       key={pkg.id}
@@ -1699,7 +1699,7 @@ export default function AdminDashboardPage() {
                       <div>
                         <div className="flex items-center justify-between gap-2">
                           <span className="rounded-md bg-[#FAF1F2] px-2 py-0.5 text-[10px] font-bold text-[#5B1924]">
-                            {pkg.pages} Pages
+                            {pkg.pages}P ({pkg.sides || pkg.pages * 2} Sides)
                           </span>
                           {pkg.popular && (
                             <span className="text-[10px] font-bold text-amber-800 bg-amber-100 px-2 py-0.5 rounded-md">
@@ -2148,7 +2148,45 @@ export default function AdminDashboardPage() {
                     />
                   </div>
 
-                  <div className="grid grid-cols-3 gap-3 pt-2 border-t border-[#EFE3D7]">
+                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 pt-2 border-t border-[#EFE3D7]">
+                    <div>
+                      <label className="block text-xs font-semibold mb-1">
+                        Shipping (₹)
+                      </label>
+                      <input
+                        type="number"
+                        value={store.settings.shippingCharge ?? 79}
+                        onChange={(e) =>
+                          updateDraftStore({
+                            ...store,
+                            settings: {
+                              ...store.settings,
+                              shippingCharge: Number(e.target.value),
+                            },
+                          })
+                        }
+                        className="w-full rounded-xl border border-[#DFCFC1] px-3 py-2 text-sm font-bold text-[#5B1924]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold mb-1">
+                        Free Bulk Qty
+                      </label>
+                      <input
+                        type="number"
+                        value={store.settings.freeShippingBulkQty ?? 3}
+                        onChange={(e) =>
+                          updateDraftStore({
+                            ...store,
+                            settings: {
+                              ...store.settings,
+                              freeShippingBulkQty: Number(e.target.value),
+                            },
+                          })
+                        }
+                        className="w-full rounded-xl border border-[#DFCFC1] px-3 py-2 text-sm"
+                      />
+                    </div>
                     <div>
                       <label className="block text-xs font-semibold mb-1">
                         Slots Open

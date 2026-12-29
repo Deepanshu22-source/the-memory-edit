@@ -69,10 +69,11 @@ export default function Magazine3DFlipbook({
   const hasCustomColorOverride =
     Boolean(overrideCoverBg) &&
     overrideCoverBg?.toLowerCase() !== design.coverBg.toLowerCase();
-  const effectivePages = pageCount || design.recommendedPages || 20;
+  const effectivePages = pageCount || design.recommendedPages || 10;
+  const effectiveSides = effectivePages * 2;
   const spineThickness = Math.min(
     28,
-    Math.max(11, Math.round(effectivePages * 0.68))
+    Math.max(11, Math.round(effectiveSides * 0.68))
   );
 
   // Smooth 3D cursor tilt physics

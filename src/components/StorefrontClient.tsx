@@ -278,8 +278,9 @@ export default function StorefrontClient({
     });
   };
 
-  const activePromoCode =
-    promoBanner.couponCode || coupons[0]?.code || undefined;
+  const activePromoCode = promoBanner.couponCode
+    ? promoBanner.couponCode.trim()
+    : undefined;
   const isPromoClipped =
     Boolean(activePromoCode) &&
     clippedCoupon?.toUpperCase() === activePromoCode?.toUpperCase();
@@ -375,25 +376,25 @@ export default function StorefrontClient({
               className="flex items-center gap-1.5 text-[#1F191B] font-semibold min-w-0 text-left hover:text-[#5B1924] transition"
             >
               <MapPin className="w-3.5 h-3.5 text-[#7D2938] shrink-0" />
-              <span className="truncate">
-                {deliveryInfo.isValidPin ? (
-                  <>
-                    Deliver to{" "}
-                    <strong className="text-[#5B1924]">
-                      {deliveryInfo.shortLocation}
-                    </strong>{" "}
-                    • Arrives {deliveryInfo.deliveryWindow}
-                  </>
-                ) : (
-                  <>
-                    Deliver to{" "}
-                    <strong className="text-[#5B1924] underline underline-offset-2">
-                      Select India PIN
-                    </strong>{" "}
-                    • Est. {deliveryInfo.deliveryWindow}
-                  </>
-                )}
-              </span>
+                  <span className="truncate">
+                    {deliveryInfo.isValidPin ? (
+                      <>
+                        Deliver to{" "}
+                        <strong className="text-[#5B1924]">
+                          {deliveryInfo.shortLocation}
+                        </strong>{" "}
+                        • 10–15 Days (₹{settings.shippingCharge ?? 79} PAN-India)
+                      </>
+                    ) : (
+                      <>
+                        Deliver to{" "}
+                        <strong className="text-[#5B1924] underline underline-offset-2">
+                          Select India PIN
+                        </strong>{" "}
+                        • ₹{settings.shippingCharge ?? 79} Shipping (Free on bulk!)
+                      </>
+                    )}
+                  </span>
               <ChevronDown className="w-3.5 h-3.5 text-[#7D2938] shrink-0" />
             </button>
 
@@ -736,8 +737,15 @@ export default function StorefrontClient({
 
                 <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5">
                   {filteredDesigns.map((design, idx) => {
-                    const basePrice = design.startingPrice;
-                    const mrp = Math.round(basePrice * 1.26);
+                    const lowestPkgPrice =
+                      packages.length > 0
+                        ? Math.min(...packages.map((p) => p.price))
+                        : design.startingPrice;
+                    const basePrice = Math.min(
+                      design.startingPrice,
+                      lowestPkgPrice
+                    );
+                    const mrp = Math.round(basePrice / 0.85);
                     const matchedCoupon = clippedCoupon
                       ? coupons.find(
                           (c) =>
@@ -825,12 +833,14 @@ export default function StorefrontClient({
                               {design.title}
                             </h3>
                             <p className="text-[10px] sm:text-xs text-[#6B5A5E] truncate mt-0.5">
-                              {design.recommendedPages} Custom Pages • Free 3D
-                              Proof
+                              4–16 Pages (8–32 Sides) • 40–60 Photos
                             </p>
 
-                            {/* Price + MRP + % OFF */}
+                            {/* Price + MRP + 15% OFF */}
                             <div className="mt-1.5 flex items-baseline gap-1.5 flex-wrap">
+                              <span className="text-[10px] font-semibold text-[#6B5A5E]">
+                                From
+                              </span>
                               <span className="text-sm sm:text-lg font-bold text-[#1F191B]">
                                 ₹{effectivePrice.toLocaleString("en-IN")}
                               </span>
@@ -848,13 +858,13 @@ export default function StorefrontClient({
                               </p>
                             )}
 
-                            {/* Live PIN Delivery Line (Like Amazon Prime / FNP) */}
+                            {/* Official Shipping & 10-15 Day Delivery Line */}
                             <p className="mt-1 text-[10px] sm:text-[11px] text-[#554448] flex items-center gap-1 truncate">
                               <Truck className="w-3 h-3 text-[#7D2938] shrink-0" />
                               <span className="truncate">
-                                Free delivery{" "}
+                                ₹{settings.shippingCharge ?? 79} Shipping •{" "}
                                 <strong className="text-[#1F191B]">
-                                  by {deliveryInfo.earliestDelivery}
+                                  10–15 Days
                                 </strong>
                               </span>
                             </p>
@@ -894,83 +904,98 @@ export default function StorefrontClient({
                 </div>
               </section>
 
-              {/* 4. SHOP BY PAGE TIER / PACKAGE DEALS (Compact Horizontal App Cards) */}
-              <section aria-label="Choose by Page Count">
+              {/* 4. PICK YOUR PACKAGE (ALL 5 OFFICIAL PACKAGES AFTER 15% DISCOUNT) */}
+              <section aria-label="Pick Your Package">
                 <div className="flex items-center justify-between mb-2.5">
-                  <h2 className="font-serif-editorial text-xl sm:text-2xl font-semibold text-[#1F191B]">
-                    Shop by Edition Size
-                  </h2>
-                  <span className="text-[11px] text-[#7D2938] font-semibold">
-                    All include kraft gift sleeve
+                  <div>
+                    <h2 className="font-serif-editorial text-xl sm:text-2xl font-semibold text-[#1F191B]">
+                      Pick Your Package (15% OFF Applied)
+                    </h2>
+                    <p className="text-[11px] text-[#6B5A5E]">
+                      100% Customizable • Add 40–60 photos, memories, inside
+                      jokes &amp; song lyrics
+                    </p>
+                  </div>
+                  <span className="hidden sm:inline text-[11px] text-[#7D2938] font-semibold">
+                    ₹{settings.shippingCharge ?? 79} PAN-India Shipping (Free on
+                    bulk!)
                   </span>
                 </div>
 
-                <div className="flex md:grid md:grid-cols-3 gap-3 overflow-x-auto md:overflow-visible pb-1 no-scrollbar">
-                  {packages.map((pkg) => (
-                    <button
-                      key={pkg.id}
-                      type="button"
-                      onClick={() => {
-                        setSelectedPackageId(pkg.id);
-                        switchTab("studio");
-                      }}
-                      className={`shrink-0 w-[230px] md:w-auto text-left rounded-2xl p-3.5 sm:p-4 border transition flex flex-col justify-between ${
-                        pkg.popular
-                          ? "bg-[#22191C] text-[#FAF3EC] border-[#5B1924] shadow-md"
-                          : "bg-white/95 text-[#1F191B] border-[#E7D7C9] shadow-sm"
-                      }`}
-                    >
-                      <div>
-                        <div className="flex items-center justify-between gap-2">
-                          <span
-                            className={`rounded-md px-2 py-0.5 text-[9.5px] font-bold uppercase tracking-wider ${
-                              pkg.popular
-                                ? "bg-[#F4D6DA] text-[#5B1924]"
-                                : "bg-[#FAF1F2] text-[#7D2938]"
-                            }`}
-                          >
-                            {pkg.pages} Pages
-                          </span>
-                          {pkg.popular && (
-                            <span className="text-[10px] font-bold text-[#F4D6DA]">
-                              ★ Most Ordered
+                <div className="flex lg:grid lg:grid-cols-5 gap-2.5 sm:gap-3 overflow-x-auto lg:overflow-visible pb-1 no-scrollbar">
+                  {packages.map((pkg) => {
+                    const sides = pkg.sides || pkg.pages * 2;
+                    const mrp =
+                      pkg.originalPrice && pkg.originalPrice > pkg.price
+                        ? pkg.originalPrice
+                        : Math.round(pkg.price / 0.85);
+                    return (
+                      <button
+                        key={pkg.id}
+                        type="button"
+                        onClick={() => {
+                          setSelectedPackageId(pkg.id);
+                          switchTab("studio");
+                        }}
+                        className={`shrink-0 w-[195px] lg:w-auto text-left rounded-2xl p-3.5 border transition flex flex-col justify-between ${
+                          pkg.popular
+                            ? "bg-[#22191C] text-[#FAF3EC] border-[#5B1924] shadow-md"
+                            : "bg-white/95 text-[#1F191B] border-[#E7D7C9] shadow-sm hover:border-[#5B1924]"
+                        }`}
+                      >
+                        <div>
+                          <div className="flex items-center justify-between gap-1.5">
+                            <span
+                              className={`rounded-md px-2 py-0.5 text-[9.5px] font-bold uppercase tracking-wider ${
+                                pkg.popular
+                                  ? "bg-[#F4D6DA] text-[#5B1924]"
+                                  : "bg-[#FAF1F2] text-[#7D2938]"
+                              }`}
+                            >
+                              {pkg.pages}P • {sides} Sides
                             </span>
-                          )}
-                        </div>
-                        <p className="font-serif-editorial text-lg sm:text-xl font-semibold mt-1.5">
-                          {pkg.name}
-                        </p>
-                        <p
-                          className={`text-[11px] line-clamp-1 mt-0.5 ${
-                            pkg.popular ? "text-[#DEC9CE]" : "text-[#6B5A5E]"
-                          }`}
-                        >
-                          {pkg.tagline}
-                        </p>
-                      </div>
-
-                      <div className="mt-3 pt-2.5 border-t border-current/15 flex items-center justify-between">
-                        <div className="flex items-baseline gap-1.5">
-                          <span className="text-base sm:text-lg font-bold">
-                            ₹{pkg.price.toLocaleString("en-IN")}
-                          </span>
-                          {pkg.originalPrice &&
-                            pkg.originalPrice > pkg.price && (
-                              <span className="text-[11px] line-through opacity-55">
-                                ₹{pkg.originalPrice.toLocaleString("en-IN")}
+                            {pkg.popular ? (
+                              <span className="text-[9.5px] font-bold text-[#F4D6DA]">
+                                ★ Popular
+                              </span>
+                            ) : (
+                              <span className="text-[9.5px] font-bold text-emerald-700">
+                                15% OFF
                               </span>
                             )}
+                          </div>
+                          <p className="font-serif-editorial text-lg font-semibold mt-1.5">
+                            {pkg.pages} Pages ({sides} Sides)
+                          </p>
+                          <p
+                            className={`text-[11px] line-clamp-2 mt-0.5 ${
+                              pkg.popular ? "text-[#DEC9CE]" : "text-[#6B5A5E]"
+                            }`}
+                          >
+                            {pkg.tagline}
+                          </p>
                         </div>
-                        <span
-                          className={`text-[11px] font-bold ${
-                            pkg.popular ? "text-[#F4D6DA]" : "text-[#5B1924]"
-                          }`}
-                        >
-                          Select →
-                        </span>
-                      </div>
-                    </button>
-                  ))}
+
+                        <div className="mt-3 pt-2.5 border-t border-current/15 flex items-center justify-between">
+                          <div className="flex items-baseline gap-1.5">
+                            <span className="text-base sm:text-lg font-bold">
+                              ₹{pkg.price.toLocaleString("en-IN")}
+                            </span>
+                            <span className="text-[11px] line-through opacity-55">
+                              ₹{mrp.toLocaleString("en-IN")}
+                            </span>
+                          </div>
+                          <span
+                            className={`text-[11px] font-bold ${
+                              pkg.popular ? "text-[#F4D6DA]" : "text-[#5B1924]"
+                            }`}
+                          >
+                            Pick →
+                          </span>
+                        </div>
+                      </button>
+                    );
+                  })}
                 </div>
               </section>
 
