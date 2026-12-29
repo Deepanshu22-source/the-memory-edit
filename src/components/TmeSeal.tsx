@@ -36,6 +36,24 @@ export default function TmeSeal({
     },
   }[variant];
 
+  if (variant === "blush") {
+    return (
+      <div
+        style={{ width: size, height: size }}
+        className={`relative inline-flex items-center justify-center rounded-full overflow-hidden select-none shadow-[0_8px_20px_rgba(31,25,27,0.14)] ${
+          spinSlow ? "animate-[spin_28s_linear_infinite]" : ""
+        } ${className}`}
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/icons/icon-512.png?v=2"
+          alt="The Memory Edit — Original TME Emblem"
+          className="w-full h-full object-cover"
+        />
+      </div>
+    );
+  }
+
   return (
     <div
       style={{ width: size, height: size }}

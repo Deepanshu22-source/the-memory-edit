@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import {
   Cormorant_Garamond,
   Plus_Jakarta_Sans,
@@ -25,8 +25,15 @@ const caveat = Caveat({
   weight: ["500", "600", "700"],
 });
 
+export const viewport: Viewport = {
+  themeColor: "#FAF5EF",
+  width: "device-width",
+  initialScale: 1,
+};
+
 export const metadata: Metadata = {
   metadataBase: new URL("https://the-memory-edit.vercel.app"),
+  applicationName: "The Memory Edit",
   title: {
     default:
       "The Memory Edit | Personalized Keepsake Magazines & Memory Books India",
@@ -34,6 +41,28 @@ export const metadata: Metadata = {
   },
   description:
     "A little magazine, a lifetime of memories. Custom printed magazines & scrapbook keepsakes for anniversaries, best friends, proposals & birthdays — kraft-sealed and delivered pan-India.",
+  manifest: "/manifest.webmanifest",
+  appleWebApp: {
+    capable: true,
+    title: "Memory Edit",
+    statusBarStyle: "default",
+  },
+  icons: {
+    icon: [
+      { url: "/favicon.ico?v=2", sizes: "any" },
+      { url: "/icons/favicon-64.png?v=2", sizes: "64x64", type: "image/png" },
+      { url: "/icons/icon-192.png?v=2", sizes: "192x192", type: "image/png" },
+      { url: "/icons/icon-512.png?v=2", sizes: "512x512", type: "image/png" },
+    ],
+    shortcut: ["/icons/icon-192.png?v=2"],
+    apple: [
+      {
+        url: "/apple-touch-icon.png?v=2",
+        sizes: "180x180",
+        type: "image/png",
+      },
+    ],
+  },
   keywords: [
     "custom magazine gift India",
     "personalized magazine India",

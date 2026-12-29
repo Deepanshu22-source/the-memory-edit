@@ -100,8 +100,11 @@ export default function StorefrontClient({
   // Saved Device Orders (Amazon / Swiggy "My Orders" experience)
   const [recentOrders, setRecentOrders] = useState<SavedAppOrder[]>([]);
 
-  // Hydrate saved PIN & local order history
+  // Hydrate saved PIN & local order history + register PWA Service Worker for Chrome Install
   useEffect(() => {
+    if (typeof window !== "undefined" && "serviceWorker" in navigator) {
+      navigator.serviceWorker.register("/sw.js").catch(() => {});
+    }
     try {
       const savedPin = localStorage.getItem(PIN_STORAGE_KEY);
       if (savedPin) {
