@@ -352,7 +352,7 @@ export default function StorefrontClient({
     setVisitedTabs((prev) => (prev[tab] ? prev : { ...prev, [tab]: true }));
     setActiveTab(tab);
     if (typeof window !== "undefined") {
-      window.scrollTo(0, 0);
+      window.scrollTo({ top: 0, left: 0, behavior: "instant" });
     }
   }, []);
 
@@ -360,7 +360,7 @@ export default function StorefrontClient({
     setActiveProductId(designId);
     setActiveTab("shop");
     if (typeof window !== "undefined") {
-      window.scrollTo(0, 0);
+      window.scrollTo({ top: 0, left: 0, behavior: "instant" });
     }
   }, []);
 
