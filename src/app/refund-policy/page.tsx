@@ -20,7 +20,7 @@ export default async function RefundPolicyPage() {
       activePath="/refund-policy"
       badge="Customer Assurance"
       title="Refund & Cancellation Policy"
-      lastUpdated="29 December 2026"
+      lastUpdated="30 December 2026"
       brandName={s.brandName}
       instagramHandle={s.instagramHandle}
       supportEmail={email}
@@ -37,17 +37,22 @@ export default async function RefundPolicyPage() {
         </p>
         <ul className="list-disc pl-5 space-y-1.5">
           <li>
-            <strong>Before Design Work Starts (Within 6 Hours of Payment):</strong>{" "}
-            If you placed an order by mistake and notify us within{" "}
-            <strong>6 hours of payment</strong> (before editorial layout design
+            <strong>
+              Before Design Work Starts (Within 15–30 Minutes of Payment):
+            </strong>{" "}
+            Because our editorial studio starts setting up your custom magazine
+            shortly after confirmation, if you placed an order by mistake and
+            notify us within{" "}
+            <strong>15 to 30 minutes of payment</strong> (before design work
             has commenced), we will gladly cancel the order and issue a{" "}
             <strong>100% full refund</strong>.
           </li>
           <li>
             <strong>Once Layout Design or Printing Has Started:</strong>{" "}
             Confirmed orders <strong>cannot be cancelled or refunded</strong>{" "}
-            once custom layout design work has begun or after you have approved
-            the 3D draft proof for printing.
+            once custom layout design work has begun (after the 15–30 minute
+            window or once work starts) or after you have approved the 3D draft
+            proof for printing.
           </li>
         </ul>
       </section>
