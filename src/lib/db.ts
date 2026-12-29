@@ -1,5 +1,5 @@
 import { neon, NeonQueryFunction } from "@neondatabase/serverless";
-import { OrderInquiry } from "@/types/store";
+import { CustomerProfile, OrderInquiry } from "@/types/store";
 
 let _sql: NeonQueryFunction<false, false> | null = null;
 let _schemaReadyPromise: Promise<void> | null = null;
@@ -38,14 +38,20 @@ export async function ensureNeonSchema(): Promise<void> {
   _schemaReadyPromise = (async () => {
     const sql = getSql();
 
-    // Fast 1-query check: skip DDL round-trips on cold starts when tables already exist
+    // Fast 1-query check: skip DDL round-trips on cold starts when tables & profile columns already exist
     const check = await sql`
       SELECT
         to_regclass('public.tme_catalog_config') AS c,
         to_regclass('public.tme_customers') AS u,
-        to_regclass('public.tme_orders') AS o
+        to_regclass('public.tme_orders') AS o,
+        EXISTS (
+          SELECT 1 FROM information_schema.columns
+          WHERE table_schema = 'public'
+            AND table_name = 'tme_customers'
+            AND column_name = 'wishlist'
+        ) AS has_profile_cols
     `;
-    if (check[0]?.c && check[0]?.u && check[0]?.o) {
+    if (check[0]?.c && check[0]?.u && check[0]?.o && check[0]?.has_profile_cols) {
       return;
     }
 
@@ -83,9 +89,19 @@ export async function ensureNeonSchema(): Promise<void> {
           pin_code TEXT,
           total_orders INTEGER NOT NULL DEFAULT 1,
           last_order_id TEXT,
+          pin_hash TEXT,
+          wishlist JSONB NOT NULL DEFAULT '[]'::jsonb,
           created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
           updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         )
+      `
+    );
+
+    await runDdlSafe(
+      () => sql`
+        ALTER TABLE tme_customers
+        ADD COLUMN IF NOT EXISTS pin_hash TEXT,
+        ADD COLUMN IF NOT EXISTS wishlist JSONB NOT NULL DEFAULT '[]'::jsonb
       `
     );
 
@@ -317,4 +333,155 @@ export async function findOrdersByMobileOrEmail(
     LIMIT 20
   `;
   return rows.map((r) => r.payload as OrderInquiry);
+}
+
+export interface RawCustomerRow {
+  phone_digits: string;
+  customer_name: string;
+  phone_raw: string;
+  email: string | null;
+  address_line1: string | null;
+  address_line2: string | null;
+  city: string | null;
+  state: string | null;
+  pin_code: string | null;
+  total_orders: number;
+  pin_hash: string | null;
+  wishlist: string[] | null;
+}
+
+export function mapRowToCustomerProfile(row: RawCustomerRow): CustomerProfile {
+  return {
+    phoneDigits: row.phone_digits,
+    customerName: row.customer_name,
+    phone: row.phone_raw,
+    email: row.email || undefined,
+    addressLine1: row.address_line1 || undefined,
+    addressLine2: row.address_line2 || undefined,
+    city: row.city || undefined,
+    state: row.state || undefined,
+    pinCode: row.pin_code || undefined,
+    wishlist: Array.isArray(row.wishlist) ? row.wishlist : [],
+    totalOrders: row.total_orders || 0,
+  };
+}
+
+export async function getCustomerRowByPhone(
+  phoneInput: string
+): Promise<RawCustomerRow | null> {
+  if (!hasNeonDatabase()) return null;
+  await ensureNeonSchema();
+  const sql = getSql();
+  const digits = normalizePhoneDigits(phoneInput);
+  if (digits.length < 10) return null;
+
+  const rows = await sql`
+    SELECT
+      phone_digits,
+      customer_name,
+      phone_raw,
+      email,
+      address_line1,
+      address_line2,
+      city,
+      state,
+      pin_code,
+      total_orders,
+      pin_hash,
+      wishlist
+    FROM tme_customers
+    WHERE phone_digits = ${digits}
+    LIMIT 1
+  `;
+  if (!rows || rows.length === 0) return null;
+  return rows[0] as unknown as RawCustomerRow;
+}
+
+export async function upsertCustomerProfileInNeon(params: {
+  phoneDigits: string;
+  customerName: string;
+  phoneRaw: string;
+  email?: string;
+  addressLine1?: string;
+  addressLine2?: string;
+  city?: string;
+  state?: string;
+  pinCode?: string;
+  pinHash?: string;
+  wishlist?: string[];
+}): Promise<CustomerProfile | null> {
+  if (!hasNeonDatabase()) return null;
+  await ensureNeonSchema();
+  const sql = getSql();
+
+  const wishlistJson = JSON.stringify(params.wishlist || []);
+  const hasWishlistParam = Array.isArray(params.wishlist);
+
+  const rows = await sql`
+    INSERT INTO tme_customers (
+      phone_digits,
+      customer_name,
+      phone_raw,
+      email,
+      address_line1,
+      address_line2,
+      city,
+      state,
+      pin_code,
+      total_orders,
+      pin_hash,
+      wishlist,
+      created_at,
+      updated_at
+    ) VALUES (
+      ${params.phoneDigits},
+      ${params.customerName},
+      ${params.phoneRaw},
+      ${params.email?.trim().toLowerCase() || null},
+      ${params.addressLine1?.trim() || null},
+      ${params.addressLine2?.trim() || null},
+      ${params.city?.trim() || null},
+      ${params.state?.trim() || null},
+      ${params.pinCode?.trim() || null},
+      (SELECT COUNT(*)::int FROM tme_orders WHERE phone_digits = ${params.phoneDigits}),
+      ${params.pinHash || null},
+      ${wishlistJson}::jsonb,
+      NOW(),
+      NOW()
+    )
+    ON CONFLICT (phone_digits) DO UPDATE SET
+      customer_name = EXCLUDED.customer_name,
+      phone_raw = EXCLUDED.phone_raw,
+      email = COALESCE(EXCLUDED.email, tme_customers.email),
+      address_line1 = COALESCE(EXCLUDED.address_line1, tme_customers.address_line1),
+      address_line2 = COALESCE(EXCLUDED.address_line2, tme_customers.address_line2),
+      city = COALESCE(EXCLUDED.city, tme_customers.city),
+      state = COALESCE(EXCLUDED.state, tme_customers.state),
+      pin_code = COALESCE(EXCLUDED.pin_code, tme_customers.pin_code),
+      pin_hash = COALESCE(EXCLUDED.pin_hash, tme_customers.pin_hash),
+      wishlist = CASE
+        WHEN ${hasWishlistParam} THEN EXCLUDED.wishlist
+        ELSE tme_customers.wishlist
+      END,
+      total_orders = (
+        SELECT COUNT(*)::int FROM tme_orders WHERE phone_digits = ${params.phoneDigits}
+      ),
+      updated_at = NOW()
+    RETURNING
+      phone_digits,
+      customer_name,
+      phone_raw,
+      email,
+      address_line1,
+      address_line2,
+      city,
+      state,
+      pin_code,
+      total_orders,
+      pin_hash,
+      wishlist
+  `;
+
+  if (!rows || rows.length === 0) return null;
+  return mapRowToCustomerProfile(rows[0] as unknown as RawCustomerRow);
 }

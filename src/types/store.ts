@@ -220,6 +220,20 @@ export interface BrandSettings {
   telegramChatId: string;
 }
 
+export interface CustomerProfile {
+  phoneDigits: string;
+  customerName: string;
+  phone: string;
+  email?: string;
+  addressLine1?: string;
+  addressLine2?: string;
+  city?: string;
+  state?: string;
+  pinCode?: string;
+  wishlist: string[];
+  totalOrders?: number;
+}
+
 export interface StoreData {
   settings: BrandSettings;
   promoBanner: PromoBanner;

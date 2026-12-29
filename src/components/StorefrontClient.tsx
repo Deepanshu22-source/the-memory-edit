@@ -8,6 +8,7 @@ import {
   Check,
   ChevronDown,
   Flame,
+  Heart,
   Lock,
   MapPin,
   Package,
@@ -18,11 +19,13 @@ import {
   Store,
   Tag,
   Truck,
+  User,
   Wand2,
   X,
 } from "lucide-react";
 import {
   BrandSettings,
+  CustomerProfile,
   DiscountCoupon,
   MagazineDesign,
   OrderInquiry,
@@ -44,11 +47,13 @@ import ReviewsSection from "./ReviewsSection";
 import Configurator3D from "./Configurator3D";
 import AppProductDetailSheet from "./AppProductDetailSheet";
 import OrdersAppTab, { SavedAppOrder } from "./OrdersAppTab";
+import PersonalProfileTab, { ProfileSyncedOrder } from "./PersonalProfileTab";
 
-type AppTab = "shop" | "shelf3d" | "studio" | "orders";
+type AppTab = "shop" | "shelf3d" | "studio" | "orders" | "profile";
 
 const PIN_STORAGE_KEY = "tme_delivery_pin";
 const ORDERS_STORAGE_KEY = "tme_my_orders";
+const WISHLIST_STORAGE_KEY = "tme_wishlist";
 
 interface StorefrontClientProps {
   settings: BrandSettings;
@@ -98,14 +103,19 @@ export default function StorefrontClient({
     string | undefined
   >(initialPackages.find((p) => p.popular)?.id || initialPackages[0]?.id);
 
-  // Saved Device Orders (Amazon / Swiggy "My Orders" experience)
+  // Saved Device Orders & Personal Customer Profile + Wishlist
   const [recentOrders, setRecentOrders] = useState<SavedAppOrder[]>([]);
+  const [customerProfile, setCustomerProfile] =
+    useState<CustomerProfile | null>(null);
+  const [profileOrders, setProfileOrders] = useState<ProfileSyncedOrder[]>([]);
+  const [wishlistIds, setWishlistIds] = useState<string[]>([]);
 
-  // Hydrate saved PIN & local order history + register PWA Service Worker for Chrome Install
+  // Hydrate saved PIN, wishlist, local orders, active Customer Profile session + PWA SW
   useEffect(() => {
     if (typeof window !== "undefined" && "serviceWorker" in navigator) {
       navigator.serviceWorker.register("/sw.js").catch(() => {});
     }
+    let localWishes: string[] = [];
     try {
       const savedPin = localStorage.getItem(PIN_STORAGE_KEY);
       if (savedPin) {
@@ -117,9 +127,48 @@ export default function StorefrontClient({
         const parsed = JSON.parse(rawOrders);
         if (Array.isArray(parsed)) setRecentOrders(parsed);
       }
+      const rawWish = localStorage.getItem(WISHLIST_STORAGE_KEY);
+      if (rawWish) {
+        const parsedW = JSON.parse(rawWish);
+        if (Array.isArray(parsedW)) {
+          localWishes = parsedW;
+          setWishlistIds(parsedW);
+        }
+      }
     } catch {
       // Ignore storage access errors
     }
+
+    // Check active Neon Postgres customer profile session cookie
+    (async () => {
+      try {
+        const res = await fetch("/api/profile", { cache: "no-store" });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data.authenticated && data.profile) {
+          setCustomerProfile(data.profile);
+          if (Array.isArray(data.orders)) setProfileOrders(data.orders);
+          if (data.profile.pinCode) {
+            setDeliveryPin(data.profile.pinCode);
+            setPinInputDraft(data.profile.pinCode);
+          }
+          const mergedWish = Array.from(
+            new Set([...(data.profile.wishlist || []), ...localWishes])
+          );
+          setWishlistIds(mergedWish);
+          try {
+            localStorage.setItem(
+              WISHLIST_STORAGE_KEY,
+              JSON.stringify(mergedWish)
+            );
+          } catch {
+            // Ignore
+          }
+        }
+      } catch {
+        // Ignore offline errors
+      }
+    })();
   }, []);
 
   const syncLiveStore = useCallback(async () => {
@@ -178,6 +227,9 @@ export default function StorefrontClient({
       } else if (h === "#orders" || h === "#how-it-works") {
         setActiveProductId(null);
         setActiveTab("orders");
+      } else if (h === "#profile") {
+        setActiveProductId(null);
+        setActiveTab("profile");
       }
     };
     applyHash();
@@ -254,6 +306,27 @@ export default function StorefrontClient({
     }
   };
 
+  const toggleWishlist = (designId: string) => {
+    setWishlistIds((prev) => {
+      const next = prev.includes(designId)
+        ? prev.filter((id) => id !== designId)
+        : [...prev, designId];
+      try {
+        localStorage.setItem(WISHLIST_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        // Ignore storage error
+      }
+      if (customerProfile) {
+        fetch("/api/profile", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ wishlist: next }),
+        }).catch(() => {});
+      }
+      return next;
+    });
+  };
+
   const handleOrderCreated = (order: OrderInquiry, coverImage?: string) => {
     const summary: SavedAppOrder = {
       id: order.id,
@@ -316,19 +389,26 @@ export default function StorefrontClient({
           </button>
 
           {/* Desktop App View Switcher (No Search Section!) */}
-          <nav className="hidden md:flex items-center gap-1.5 rounded-full bg-[#FAF4EC] border border-[#E7D7C8] p-1">
+          <nav className="hidden md:flex items-center gap-1 rounded-full bg-[#FAF4EC] border border-[#E7D7C8] p-1">
             {(
               [
-                { id: "shop", label: "Shop Magazines", icon: Store },
+                { id: "shop", label: "Shop", icon: Store },
                 { id: "shelf3d", label: "3D Showcase", icon: BookOpen },
-                { id: "studio", label: "Customize & Bag", icon: ShoppingBag },
+                { id: "studio", label: "Customize", icon: ShoppingBag },
                 {
                   id: "orders",
                   label:
                     recentOrders.length > 0
                       ? `Orders (${recentOrders.length})`
-                      : "Track Orders",
+                      : "Orders",
                   icon: Package,
+                },
+                {
+                  id: "profile",
+                  label: customerProfile
+                    ? customerProfile.customerName.split(" ")[0]
+                    : "Profile",
+                  icon: User,
                 },
               ] as const
             ).map((item) => {
@@ -339,7 +419,7 @@ export default function StorefrontClient({
                   key={item.id}
                   type="button"
                   onClick={() => switchTab(item.id)}
-                  className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-bold transition ${
+                  className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
                     active
                       ? "bg-[#5B1924] text-[#FAF3EC] shadow-sm"
                       : "text-[#4E3E42] hover:text-[#1F191B]"
@@ -352,12 +432,30 @@ export default function StorefrontClient({
             })}
           </nav>
 
-          {/* Right Quick Bag / Customizer Pill */}
-          <div className="flex items-center gap-2 shrink-0">
+          {/* Right Quick Profile Avatar + Customize Bag Pill */}
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => switchTab("profile")}
+              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-bold transition ${
+                customerProfile
+                  ? "bg-[#FAF1F2] border-[#E5C2C9] text-[#5B1924]"
+                  : "bg-white border-[#E5D5C7] text-[#3E2F33] hover:border-[#5B1924]"
+              }`}
+              title="Your Personal Profile & Saved Address"
+            >
+              <User className="w-3.5 h-3.5 text-[#5B1924]" />
+              <span className="max-w-[72px] truncate">
+                {customerProfile
+                  ? customerProfile.customerName.split(" ")[0]
+                  : "Profile"}
+              </span>
+            </button>
+
             <button
               type="button"
               onClick={() => switchTab("studio")}
-              className="relative inline-flex items-center gap-1.5 rounded-full bg-[#5B1924] text-[#FAF3EC] px-3.5 py-1.5 text-[11px] sm:text-xs font-bold tracking-wide hover:bg-[#44111A] transition shadow-sm"
+              className="relative inline-flex items-center gap-1.5 rounded-full bg-[#5B1924] text-[#FAF3EC] px-3 sm:px-3.5 py-1.5 text-[11px] sm:text-xs font-bold tracking-wide hover:bg-[#44111A] transition shadow-sm"
             >
               <ShoppingBag className="w-3.5 h-3.5" />
               <span>Customize</span>
@@ -519,6 +617,8 @@ export default function StorefrontClient({
               onClipCoupon={(code) =>
                 setClippedCoupon(code ? code.toUpperCase() : "")
               }
+              isWishlisted={wishlistIds.includes(activeProduct.id)}
+              onToggleWishlist={() => toggleWishlist(activeProduct.id)}
               onBack={() => setActiveProductId(null)}
               onProceedToCustomize={({ designId, packageId, couponCode }) => {
                 setSelectedDesignId(designId);
@@ -778,10 +878,29 @@ export default function StorefrontClient({
                             {idx === 0 ? "Bestseller" : design.category}
                           </span>
 
-                          {/* Top-Right 3D Interactive Indicator */}
-                          <span className="absolute top-2 right-2 z-10 inline-flex items-center gap-0.5 rounded-full bg-white/95 border border-[#E4D3C5] px-1.5 py-0.5 text-[8.5px] sm:text-[9.5px] font-bold text-[#5B1924] shadow-sm">
-                            <BookOpen className="w-2.5 h-2.5" /> 3D
-                          </span>
+                          {/* Top-Right Wishlist Heart + 3D Indicator */}
+                          <div className="absolute top-2 right-2 z-10 flex items-center gap-1">
+                            <span className="hidden sm:inline-flex items-center gap-0.5 rounded-full bg-white/95 border border-[#E4D3C5] px-1.5 py-0.5 text-[9px] font-bold text-[#5B1924] shadow-sm">
+                              <BookOpen className="w-2.5 h-2.5" /> 3D
+                            </span>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                toggleWishlist(design.id);
+                              }}
+                              aria-label="Save to wishlist"
+                              className="h-7 w-7 rounded-full bg-white/95 border border-[#E4D3C5] flex items-center justify-center shadow-sm active:scale-95 transition"
+                            >
+                              <Heart
+                                className={`w-3.5 h-3.5 ${
+                                  wishlistIds.includes(design.id)
+                                    ? "fill-[#8D2A32] text-[#8D2A32]"
+                                    : "text-[#6E5C60]"
+                                }`}
+                              />
+                            </button>
+                          </div>
 
                           {/* 3D Tilted Physical Book Thumbnail */}
                           <div className="perspective-card py-1">
@@ -1109,6 +1228,7 @@ export default function StorefrontClient({
           selectedPackageId={selectedPackageId}
           externalCoupon={clippedCoupon}
           defaultPinCode={deliveryPin}
+          customerProfile={customerProfile}
           onOrderCreated={handleOrderCreated}
         />
       </div>
@@ -1126,13 +1246,51 @@ export default function StorefrontClient({
       )}
 
       {/* =====================================================================
-          NATIVE PRODUCT / DELIVERY APP BOTTOM NAVIGATION BAR (MOBILE < 768px)
+          APP TAB 5: PERSONAL CUSTOMER PROFILE, ADDRESS BOOK & WISHLIST
+          ===================================================================== */}
+      {activeTab === "profile" && (
+        <PersonalProfileTab
+          profile={customerProfile}
+          profileOrders={profileOrders}
+          designs={designs}
+          wishlistIds={wishlistIds}
+          instagramHandle={settings.instagramHandle}
+          onToggleWishlist={toggleWishlist}
+          onOpenProduct={(id) => openProductDetail(id)}
+          onCustomizeProduct={(id) => {
+            setSelectedDesignId(id);
+            switchTab("studio");
+          }}
+          onProfileAuthenticated={(nextProf, ords) => {
+            setCustomerProfile(nextProf);
+            setProfileOrders(ords);
+            if (nextProf.pinCode) saveDeliveryPin(nextProf.pinCode);
+            if (Array.isArray(nextProf.wishlist)) {
+              const merged = Array.from(
+                new Set([...nextProf.wishlist, ...wishlistIds])
+              );
+              setWishlistIds(merged);
+            }
+          }}
+          onProfileUpdated={(nextProf) => {
+            setCustomerProfile(nextProf);
+            if (nextProf.pinCode) saveDeliveryPin(nextProf.pinCode);
+          }}
+          onProfileSignedOut={() => {
+            setCustomerProfile(null);
+            setProfileOrders([]);
+          }}
+        />
+      )}
+
+      {/* =====================================================================
+          NATIVE PRODUCT / DELIVERY APP 5-TAB BOTTOM NAVIGATION BAR (MOBILE)
           ===================================================================== */}
       <nav
         aria-label="App navigation"
-        className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/98 backdrop-blur-xl border-t border-[#E5D4C6] shadow-[0_-6px_24px_rgba(31,25,27,0.08)] px-2 pt-1.5 pb-[max(0.4rem,env(safe-area-inset-bottom))]"
+        className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/98 backdrop-blur-xl border-t border-[#E5D4C6] shadow-[0_-6px_24px_rgba(31,25,27,0.08)] px-1.5 pt-1.5 pb-[max(0.4rem,env(safe-area-inset-bottom))]"
       >
-        <div className="grid grid-cols-4 gap-1 max-w-md mx-auto">
+        <div className="grid grid-cols-5 gap-1 max-w-md mx-auto">
           {(
             [
               { id: "shop", label: "Shop", icon: Store, badge: 0 },
@@ -1147,7 +1305,13 @@ export default function StorefrontClient({
                 id: "orders",
                 label: "Orders",
                 icon: Package,
-                badge: recentOrders.length,
+                badge: recentOrders.length || profileOrders.length,
+              },
+              {
+                id: "profile",
+                label: customerProfile ? "You" : "Profile",
+                icon: User,
+                badge: customerProfile ? 1 : wishlistIds.length,
               },
             ] as const
           ).map((tab) => {
@@ -1158,7 +1322,7 @@ export default function StorefrontClient({
                 key={tab.id}
                 type="button"
                 onClick={() => switchTab(tab.id)}
-                className={`relative flex flex-col items-center justify-center gap-0.5 rounded-2xl py-1.5 px-1 transition ${
+                className={`relative flex flex-col items-center justify-center gap-0.5 rounded-2xl py-1.5 px-0.5 transition ${
                   active
                     ? "bg-[#5B1924] text-[#FAF3EC] shadow-sm"
                     : "text-[#5D4C50] active:bg-[#F5ECE2]"
@@ -1168,17 +1332,20 @@ export default function StorefrontClient({
                   <Icon className="w-4 h-4" />
                   {tab.badge > 0 && (
                     <span
-                      className={`absolute -top-1.5 -right-2.5 min-w-[14px] h-[14px] px-1 rounded-full text-[9px] font-bold flex items-center justify-center ${
+                      className={`absolute -top-1.5 -right-2.5 min-w-[14px] h-[14px] px-1 rounded-full text-[8.5px] font-bold flex items-center justify-center ${
                         active
                           ? "bg-[#F4D6DA] text-[#5B1924]"
                           : "bg-emerald-600 text-white"
                       }`}
                     >
-                      {tab.id === "studio" ? "✓" : tab.badge}
+                      {tab.id === "studio" ||
+                      (tab.id === "profile" && customerProfile)
+                        ? "✓"
+                        : tab.badge}
                     </span>
                   )}
                 </div>
-                <span className="text-[10px] font-bold tracking-wide leading-none mt-0.5">
+                <span className="text-[9.5px] font-bold tracking-wide leading-none mt-0.5 truncate max-w-full">
                   {tab.label}
                 </span>
               </button>

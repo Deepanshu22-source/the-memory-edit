@@ -7,6 +7,7 @@ import {
   Check,
   ExternalLink,
   Flame,
+  Heart,
   Images,
   Lock,
   MapPin,
@@ -38,6 +39,8 @@ interface AppProductDetailSheetProps {
   onOpenPinPicker: () => void;
   clippedCouponCode?: string;
   onClipCoupon: (code: string) => void;
+  isWishlisted?: boolean;
+  onToggleWishlist?: () => void;
   onBack: () => void;
   onProceedToCustomize: (opts: {
     designId: string;
@@ -56,6 +59,8 @@ export default function AppProductDetailSheet({
   onOpenPinPicker,
   clippedCouponCode,
   onClipCoupon,
+  isWishlisted = false,
+  onToggleWishlist,
   onBack,
   onProceedToCustomize,
 }: AppProductDetailSheetProps) {
@@ -174,6 +179,24 @@ export default function AppProductDetailSheet({
         </button>
 
         <div className="flex items-center gap-2">
+          {onToggleWishlist && (
+            <button
+              type="button"
+              onClick={onToggleWishlist}
+              className={`inline-flex items-center gap-1 rounded-full border px-3 py-1.5 text-[11px] font-bold transition ${
+                isWishlisted
+                  ? "bg-[#FAF1F2] border-[#5B1924] text-[#5B1924]"
+                  : "bg-white/95 border-[#E5D5C7] text-[#4E3E42]"
+              }`}
+            >
+              <Heart
+                className={`w-3.5 h-3.5 ${
+                  isWishlisted ? "fill-[#8D2A32] text-[#8D2A32]" : ""
+                }`}
+              />
+              <span>{isWishlisted ? "Saved" : "Save"}</span>
+            </button>
+          )}
           {design.instagramUrl && (
             <a
               href={design.instagramUrl}

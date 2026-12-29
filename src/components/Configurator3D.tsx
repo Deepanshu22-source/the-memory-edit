@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import {
   BrandSettings,
+  CustomerProfile,
   CustomerUploadedPhoto,
   DiscountCoupon,
   MagazineDesign,
@@ -78,6 +79,7 @@ interface Configurator3DProps {
   selectedPackageId?: string;
   externalCoupon?: string;
   defaultPinCode?: string;
+  customerProfile?: CustomerProfile | null;
   onOrderCreated?: (order: OrderInquiry, coverImage?: string) => void;
 }
 
@@ -91,6 +93,7 @@ export default function Configurator3D({
   selectedPackageId,
   externalCoupon,
   defaultPinCode,
+  customerProfile,
   onOrderCreated,
 }: Configurator3DProps) {
   const [designId, setDesignId] = useState(
@@ -185,6 +188,18 @@ export default function Configurator3D({
       setCouponFeedback(null);
     }
   }, [externalCoupon]);
+
+  useEffect(() => {
+    if (!customerProfile) return;
+    setCustomerName((prev) => prev || customerProfile.customerName || "");
+    setPhone((prev) => prev || customerProfile.phone || "");
+    setEmail((prev) => prev || customerProfile.email || "");
+    setAddressLine1((prev) => prev || customerProfile.addressLine1 || "");
+    setAddressLine2((prev) => prev || customerProfile.addressLine2 || "");
+    setPinCode((prev) => prev || customerProfile.pinCode || "");
+    setCity((prev) => prev || customerProfile.city || "");
+    setStateName((prev) => prev || customerProfile.state || "");
+  }, [customerProfile]);
 
   useEffect(() => {
     if (defaultPinCode && !pinCode) {
@@ -1704,10 +1719,17 @@ export default function Configurator3D({
               {/* STEP 4: CONTACT, EMAIL, COURIER DELIVERY ADDRESS & INSTAGRAM DM REDIRECT */}
               {wizardStep === 4 && (
                 <div className="space-y-3.5">
-                  <div className="flex items-center justify-between">
-                    <label className="block text-xs font-bold uppercase tracking-[0.18em] text-[#7D2938]">
-                      08 • Contact &amp; Doorstep Delivery Address
-                    </label>
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <div className="flex items-center gap-2">
+                      <label className="block text-xs font-bold uppercase tracking-[0.18em] text-[#7D2938]">
+                        08 • Contact &amp; Doorstep Delivery Address
+                      </label>
+                      {customerProfile && (
+                        <span className="rounded-full bg-emerald-100 text-emerald-800 px-2 py-0.5 text-[10px] font-bold">
+                          ✓ Pre-filled from Profile
+                        </span>
+                      )}
+                    </div>
                     <button
                       type="button"
                       onClick={() => goToStep(1)}
