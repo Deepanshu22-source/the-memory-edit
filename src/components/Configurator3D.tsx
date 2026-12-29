@@ -490,7 +490,7 @@ function Configurator3DInner({
         order.shippingCost === 0
           ? "FREE (Bulk Order!)"
           : `₹${order.shippingCost ?? settings.shippingCharge ?? 79}`
-      } (Delivery: 10–15 days after photos & payment)`,
+      } (Delivery: 6–8 days after photos & payment)`,
       `💰 Final Total: ₹${order.finalTotal.toLocaleString("en-IN")}`,
       order.paymentOption && order.paymentOption !== "pay_after_dm"
         ? `💳 Payment Mode: ${
@@ -897,7 +897,7 @@ function Configurator3DInner({
                     Total (15% OFF Applied)
                   </p>
                   <p className="text-[10px] text-[#8B757A]">
-                    Delivery: 10–15 days after photos &amp; payment
+                    Delivery: 6–8 days after photos &amp; payment
                   </p>
                 </div>
                 <p className="font-serif-editorial text-3xl font-bold text-[#5B1924]">
@@ -1687,7 +1687,7 @@ function Configurator3DInner({
                           Total (15% OFF Applied)
                         </span>
                         <span className="text-[10px] text-[#7A6569]">
-                          Delivery: 10–15 days after photos &amp; payment
+                          Delivery: 6–8 days after photos &amp; payment
                         </span>
                       </div>
                       <span className="font-serif-editorial text-2xl font-bold text-[#5B1924]">

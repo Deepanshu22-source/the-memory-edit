@@ -792,7 +792,7 @@ function PersonalProfileTabInner({
           {
             href: "/shipping-policy",
             label: "Shipping & Delivery Policy",
-            sub: "₹79 PAN-India shipping (Free on bulk) • 10–15 days delivery",
+            sub: "₹79 PAN-India shipping (Free on bulk) • 6–8 days delivery",
             icon: Truck,
           },
           {

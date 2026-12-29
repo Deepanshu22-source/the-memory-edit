@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Shipping & Delivery Policy",
   description:
-    "PAN-India shipping charges (₹79, free on bulk orders) and 10–15 days custom magazine delivery timeline at The Memory Edit.",
+    "PAN-India shipping charges (₹79, free on bulk orders) and 6–8 days custom magazine delivery timeline at The Memory Edit.",
 };
 
 export default async function ShippingPolicyPage() {
@@ -22,7 +22,7 @@ export default async function ShippingPolicyPage() {
       activePath="/shipping-policy"
       badge="PAN-India Kraft Delivery"
       title="Shipping & Delivery Policy"
-      lastUpdated="29 December 2026"
+      lastUpdated="30 December 2026"
       brandName={s.brandName}
       instagramHandle={s.instagramHandle}
       supportEmail={email}
@@ -52,28 +52,28 @@ export default async function ShippingPolicyPage() {
 
       <section className="space-y-2">
         <h2 className="font-serif-editorial text-xl sm:text-2xl font-semibold text-[#1F191B]">
-          2. Crafting &amp; Delivery Timeline (10–15 Days)
+          2. Crafting &amp; Delivery Timeline (6–8 Days)
         </h2>
         <p>
           Because every magazine is custom-designed from scratch (never an
           instant automated template), our standard end-to-end delivery timeline
           is{" "}
           <strong>
-            10–15 days after receiving your complete photographs &amp; payment
+            6–8 days after receiving your complete photographs &amp; payment
           </strong>
           :
         </p>
         <ul className="list-disc pl-5 space-y-1.5">
           <li>
-            <strong>Custom Layout &amp; 3D Draft Proof:</strong> ~5–7 days after
+            <strong>Custom Layout &amp; 3D Draft Proof:</strong> ~2–3 days after
             receiving all photos, text notes, and booking confirmation.
           </li>
           <li>
             <strong>Client Review, Archival Print &amp; Kraft Sealing:</strong>{" "}
-            ~2–3 days once you approve the 3D draft proof for printing.
+            ~1–2 days once you approve the 3D draft proof for printing.
           </li>
           <li>
-            <strong>Courier Transit Across India:</strong> ~3–5 days depending
+            <strong>Courier Transit Across India:</strong> ~2–3 days depending
             on your city/state PIN zone.
           </li>
         </ul>

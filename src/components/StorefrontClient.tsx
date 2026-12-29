@@ -610,7 +610,7 @@ export default function StorefrontClient({
                         <strong className="text-[#5B1924]">
                           {deliveryInfo.shortLocation}
                         </strong>{" "}
-                        • 10–15 Days (₹{settings.shippingCharge ?? 79} PAN-India)
+                        • 6–8 Days (₹{settings.shippingCharge ?? 79} PAN-India)
                       </>
                     ) : (
                       <>
@@ -1104,13 +1104,13 @@ export default function StorefrontClient({
                               </p>
                             )}
 
-                            {/* Official Shipping & 10-15 Day Delivery Line */}
+                            {/* Official Shipping & 6-8 Day Delivery Line */}
                             <p className="mt-1 text-[10px] sm:text-[11px] text-[#554448] flex items-center gap-1 truncate">
                               <Truck className="w-3 h-3 text-[#7D2938] shrink-0" />
                               <span className="truncate">
                                 ₹{settings.shippingCharge ?? 79} Shipping •{" "}
                                 <strong className="text-[#1F191B]">
-                                  10–15 Days
+                                  6–8 Days
                                 </strong>
                               </span>
                             </p>

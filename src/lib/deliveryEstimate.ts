@@ -74,19 +74,21 @@ export interface DeliveryEstimateResult {
 
 export function computeDeliveryEstimate(
   pin: string,
-  standardProofDays = 7,
+  standardProofDays = 3,
   expressMode = false
 ): DeliveryEstimateResult {
   const cleanPin = (pin || "").replace(/\D/g, "").slice(0, 6);
   const firstDigit = cleanPin[0];
   const zone =
     cleanPin.length === 6 && firstDigit ? PIN_ZONE_MAP[firstDigit] : null;
-  // Official timeline: 10–15 days after receiving photos & payment
-  const zoneOffset = zone ? Math.max(0, zone.transitDays - 2) : 1; // 0, 1, or 2 days
+  // Official timeline: 6–8 days after receiving photos & payment
+  const zoneOffset = zone ? Math.min(1, Math.max(0, zone.transitDays - 3)) : 0; // 0 or 1 day
 
-  const proofDays = expressMode ? 4 : Math.max(5, standardProofDays || 7);
-  const minTotal = expressMode ? 6 + zoneOffset : 10 + zoneOffset;
-  const maxTotal = expressMode ? minTotal + 2 : Math.min(15, minTotal + 3);
+  const proofDays = expressMode
+    ? 2
+    : Math.min(4, Math.max(2, standardProofDays || 3));
+  const minTotal = expressMode ? 4 + zoneOffset : 6 + zoneOffset;
+  const maxTotal = expressMode ? minTotal + 1 : Math.min(8, minTotal + 2);
 
   return {
     cleanPin,

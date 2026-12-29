@@ -20,7 +20,7 @@ export default async function TermsPage() {
       activePath="/terms"
       badge="Legal Agreement"
       title="Terms & Conditions"
-      lastUpdated="29 December 2026"
+      lastUpdated="30 December 2026"
       brandName={s.brandName}
       instagramHandle={s.instagramHandle}
       supportEmail={email}
@@ -108,7 +108,7 @@ export default async function TermsPage() {
           </li>
           <li>
             Delays in submitting photographs or approving the draft proof will
-            proportionally extend the estimated 10–15 day delivery timeline.
+            proportionally extend the estimated 6–8 day delivery timeline.
           </li>
         </ul>
       </section>

@@ -472,7 +472,7 @@ export default function AppProductDetailSheet({
                   <Truck className="w-3 h-3" /> Delivery Time
                 </p>
                 <p className="text-sm font-bold text-[#5B1924] mt-0.5">
-                  10–15 Days
+                  6–8 Days
                 </p>
                 <p className="text-[10px] text-[#6B5A5E]">
                   Est. {delivery.deliveryWindow}
@@ -624,7 +624,7 @@ export default function AppProductDetailSheet({
           <p className="text-[10px] font-semibold text-emerald-700 mt-0.5">
             {selectedPkg?.pages}P (
             {selectedPkg?.sides || (selectedPkg?.pages || 4) * 2} Sides) • +₹
-            {settings.shippingCharge ?? 79} Shipping • 10–15 Days
+            {settings.shippingCharge ?? 79} Shipping • 6–8 Days
           </p>
         </div>
 

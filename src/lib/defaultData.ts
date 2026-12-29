@@ -14,14 +14,14 @@ export const DEFAULT_STORE_DATA: StoreData = {
     shippingCharge: 79,
     freeShippingBulkQty: 3,
     shippingNote:
-      "🚚 Shipping: ₹79 PAN India (Free for bulk orders!) • ✨ Delivery: 10–15 days after receiving photos & payment.",
+      "🚚 Shipping: ₹79 PAN India (Free for bulk orders!) • ✨ Delivery: 6–8 days after receiving photos & payment.",
     privacyPromise:
       "A little reminder that your memories are yours to share, not ours. 🤍 Enable Private Vault on any order and we will never post a single page online.",
     weeklySlotsTotal: 8,
     weeklySlotsRemaining: 3,
     batchLabel: "This Week’s Handcrafted Print Batch",
-    standardProofDays: 7,
-    standardDeliveryDays: 12,
+    standardProofDays: 3,
+    standardDeliveryDays: 7,
     upiId: "",
     upiPayeeName: "The Memory Edit",
     slotAdvanceAmount: 299,
@@ -280,7 +280,7 @@ export const DEFAULT_STORE_DATA: StoreData = {
       sides: 8,
       price: 499,
       originalPrice: 587,
-      deliveryDays: "10–15 days after photos & payment",
+      deliveryDays: "6–8 days after photos & payment",
       features: [
         "4 Pages (8 printed sides) — 100% customizable layout",
         "Add favorite photos, memories, inside jokes & song lyrics",
@@ -298,7 +298,7 @@ export const DEFAULT_STORE_DATA: StoreData = {
       sides: 12,
       price: 699,
       originalPrice: 822,
-      deliveryDays: "10–15 days after photos & payment",
+      deliveryDays: "6–8 days after photos & payment",
       features: [
         "6 Pages (12 printed sides) — 100% customizable layout",
         "Add photos, polaroid dumps, inside jokes & song lyrics",
@@ -316,7 +316,7 @@ export const DEFAULT_STORE_DATA: StoreData = {
       sides: 16,
       price: 999,
       originalPrice: 1175,
-      deliveryDays: "10–15 days after photos & payment",
+      deliveryDays: "6–8 days after photos & payment",
       features: [
         "8 Pages (16 printed sides) — 100% customizable layout",
         "Add 30–45 photos, cutout collages, letters, jokes & song lyrics",
@@ -334,7 +334,7 @@ export const DEFAULT_STORE_DATA: StoreData = {
       sides: 20,
       price: 1399,
       originalPrice: 1646,
-      deliveryDays: "10–15 days after photos & payment",
+      deliveryDays: "6–8 days after photos & payment",
       features: [
         "10 Pages (20 printed sides) — 100% customizable multi-chapter layout",
         "Add 40–50 photos, favorite memories, inside jokes & song lyrics",
@@ -352,7 +352,7 @@ export const DEFAULT_STORE_DATA: StoreData = {
       sides: 32,
       price: 1999,
       originalPrice: 2352,
-      deliveryDays: "10–15 days after photos & payment",
+      deliveryDays: "6–8 days after photos & payment",
       features: [
         "16 Pages (32 printed sides) — our fullest 100% customizable volume",
         "Add 40–60+ photos, cutout spreads, newsprint, letters & song lyrics",
