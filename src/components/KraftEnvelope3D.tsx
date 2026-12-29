@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import { motion } from "framer-motion";
 import {
   CheckCircle2,
+  ChevronDown,
   FolderUp,
   MessageCircleHeart,
   PackageCheck,
@@ -53,25 +54,24 @@ export default function KraftEnvelope3D({
   coverImage = "/work/anniversary-cover-clean.jpg",
 }: KraftEnvelope3DProps) {
   const [unsealed, setUnsealed] = useState(false);
+  const [showStepsMobile, setShowStepsMobile] = useState(false);
 
   return (
     <section
       id="how-it-works"
-      className="scroll-mt-28 relative z-10 py-14 sm:py-24 px-4 sm:px-8 max-w-7xl mx-auto overflow-x-clip"
+      className="scroll-mt-24 relative z-10 py-6 sm:py-20 px-4 sm:px-8 max-w-7xl mx-auto overflow-x-clip"
     >
-      <div className="text-center max-w-2xl mx-auto mb-10 sm:mb-14">
+      <div className="text-center max-w-2xl mx-auto mb-6 sm:mb-12">
         <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F4D6DA]/65 border border-[#E4B8C0] px-3 py-1 text-[10px] sm:text-[11px] font-semibold uppercase tracking-[0.2em] text-[#5B1924]">
-          <Sparkles className="w-3.5 h-3.5" /> Kraft Packaging &amp; 5-Step
-          Journey
+          <Sparkles className="w-3.5 h-3.5" /> Kraft Packaging &amp; Process
         </span>
-        <h2 className="font-serif-editorial mt-2.5 text-3xl sm:text-5xl font-semibold tracking-tight text-[#1F191B]">
+        <h2 className="font-serif-editorial mt-2 text-2xl sm:text-5xl font-semibold tracking-tight text-[#1F191B]">
           Sealed in Kraft.{" "}
           <span className="italic text-[#7D2938]">Unfolded for a Lifetime.</span>
         </h2>
-        <p className="mt-2 text-xs sm:text-base text-[#5C4C50]">
-          Every magazine arrives tucked inside our brown kraft mailer and
-          hand-sealed with our blush pink <strong>TME</strong> sticker. Tap the
-          3D envelope below to unbox a real edition.
+        <p className="mt-1.5 text-xs sm:text-base text-[#5C4C50]">
+          Tap the 3D brown kraft envelope sealed with our blush{" "}
+          <strong>TME</strong> sticker to unbox a real edition.
         </p>
       </div>
 
@@ -219,39 +219,65 @@ export default function KraftEnvelope3D({
           </div>
         </div>
 
-        {/* Right: 5-Step Journey from @the.memoryedit.in */}
+        {/* Right: 5-Step Journey (Collapsible Accordion on Mobile, Always Open on Desktop) */}
         <div className="lg:col-span-6 space-y-3">
-          {ORDER_STEPS.map((item, idx) => {
-            const Icon = item.icon;
-            return (
-              <motion.div
-                key={item.step}
-                initial={{ opacity: 0, y: 12 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ delay: idx * 0.06 }}
-                className="group flex items-start gap-3.5 sm:gap-4 rounded-2xl bg-white/90 border border-[#EADCD0] p-3.5 sm:p-5 shadow-[0_10px_28px_rgba(31,25,27,0.05)] backdrop-blur-md transition"
-              >
-                <div className="flex h-10 w-10 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-xl bg-[#F4D6DA]/70 text-[#5B1924] group-hover:bg-[#5B1924] group-hover:text-[#FAF3EC] transition">
-                  <Icon className="w-4 h-4 sm:w-5 sm:h-5" />
-                </div>
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-                    <span className="font-handwritten text-base sm:text-lg text-[#8A3041]">
-                      {item.step}
-                    </span>
-                    <span className="h-1 w-1 rounded-full bg-[#C9A99A]" />
-                    <h3 className="font-serif-editorial text-lg sm:text-xl font-semibold text-[#1F191B] leading-tight">
-                      {item.title}
-                    </h3>
+          <button
+            type="button"
+            onClick={() => setShowStepsMobile((v) => !v)}
+            className="lg:hidden w-full flex items-center justify-between rounded-2xl bg-white/95 border border-[#EADCD0] px-4 py-3.5 text-left shadow-sm"
+          >
+            <div>
+              <p className="text-[10px] font-bold uppercase tracking-widest text-[#7D2938]">
+                How Ordering Works
+              </p>
+              <p className="font-serif-editorial text-lg font-semibold text-[#1F191B]">
+                5 Simple Steps from Photos to Doorstep
+              </p>
+            </div>
+            <ChevronDown
+              className={`w-5 h-5 text-[#5B1924] transition-transform ${
+                showStepsMobile ? "rotate-180" : ""
+              }`}
+            />
+          </button>
+
+          <div
+            className={`${
+              showStepsMobile ? "block" : "hidden"
+            } lg:block space-y-2.5 sm:space-y-3`}
+          >
+            {ORDER_STEPS.map((item, idx) => {
+              const Icon = item.icon;
+              return (
+                <motion.div
+                  key={item.step}
+                  initial={{ opacity: 0, y: 12 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true }}
+                  transition={{ delay: idx * 0.05 }}
+                  className="group flex items-start gap-3 sm:gap-4 rounded-2xl bg-white/90 border border-[#EADCD0] p-3 sm:p-5 shadow-[0_10px_28px_rgba(31,25,27,0.05)] backdrop-blur-md transition"
+                >
+                  <div className="flex h-9 w-9 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-xl bg-[#F4D6DA]/70 text-[#5B1924] group-hover:bg-[#5B1924] group-hover:text-[#FAF3EC] transition">
+                    <Icon className="w-4 h-4 sm:w-5 sm:h-5" />
                   </div>
-                  <p className="mt-1 text-xs sm:text-sm text-[#5E4E52] leading-relaxed">
-                    {item.desc}
-                  </p>
-                </div>
-              </motion.div>
-            );
-          })}
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                      <span className="font-handwritten text-base sm:text-lg text-[#8A3041]">
+                        {item.step}
+                      </span>
+                      <span className="h-1 w-1 rounded-full bg-[#C9A99A]" />
+                      <h3 className="font-serif-editorial text-base sm:text-xl font-semibold text-[#1F191B] leading-tight">
+                        {item.title}
+                      </h3>
+                    </div>
+                    <p className="mt-0.5 text-xs sm:text-sm text-[#5E4E52] leading-relaxed">
+                      {item.desc}
+                    </p>
+                  </div>
+                </motion.div>
+              );
+            })}
+          </div>
         </div>
       </div>
     </section>

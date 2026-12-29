@@ -222,14 +222,6 @@ export default function Magazine3DFlipbook({
 
   return (
     <div className="flex flex-col items-center select-none w-full overflow-x-clip">
-      {/* Mobile subtle tap pill above book */}
-      {showOrbitBadges && (
-        <div className="flex xl:hidden items-center gap-1.5 mb-1 rounded-full bg-white/90 border border-[#E9D8CE] px-3 py-1 text-[11px] font-medium text-[#5B1924] shadow-sm">
-          <BookOpen className="w-3 h-3" />
-          <span>Tap magazine cover to flip real 3D pages</span>
-        </div>
-      )}
-
       {/* 3D Interactive Stage */}
       <div
         ref={stageRef}
@@ -603,10 +595,10 @@ export default function Magazine3DFlipbook({
         >
           <BookOpen className="w-3.5 h-3.5 shrink-0" />
           {currentSheet === 0
-            ? "Open Real 3D Pages"
+            ? "Flip 3D Pages"
             : currentSheet < totalSheets
-            ? `Spread ${currentSheet}/${spreads.length} • Flip`
-            : "Back Cover • Close"}
+            ? `Spread ${currentSheet}/${spreads.length}`
+            : "Close Book"}
         </button>
 
         <button

@@ -3,9 +3,12 @@
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
+  ArrowLeft,
   ArrowRight,
+  BookOpen,
   Camera,
   Check,
+  ChevronDown,
   Copy,
   CreditCard,
   ExternalLink,
@@ -138,6 +141,13 @@ export default function Configurator3D({
     null
   );
   const [copiedBrief, setCopiedBrief] = useState(false);
+  const [wizardStep, setWizardStep] = useState<1 | 2 | 3 | 4>(1);
+  const [mobile3DOpen, setMobile3DOpen] = useState(false);
+
+  const goToStep = (step: 1 | 2 | 3 | 4) => {
+    setWizardStep(step);
+    if (step !== 1) setMobile3DOpen(false);
+  };
 
   useEffect(() => {
     if (selectedDesignId) {
@@ -542,7 +552,7 @@ export default function Configurator3D({
   return (
     <section
       id="studio"
-      className="scroll-mt-28 relative z-10 py-14 sm:py-24 px-4 sm:px-8 max-w-7xl mx-auto"
+      className="scroll-mt-24 relative z-10 py-6 sm:py-20 px-4 sm:px-8 max-w-7xl mx-auto"
     >
       {/* Full-Screen Auto-Redirecting Overlay when saving & jumping to Instagram DM */}
       {redirectingToIg && confirmedOrder && (
@@ -595,24 +605,91 @@ export default function Configurator3D({
         </div>
       )}
 
-      <div className="text-center max-w-2xl mx-auto mb-9 sm:mb-14">
+      <div className="text-center max-w-2xl mx-auto mb-5 sm:mb-12">
         <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F4D6DA]/65 border border-[#E4B8C0] px-3 py-1 text-[10px] sm:text-[11px] font-semibold uppercase tracking-[0.2em] text-[#5B1924]">
-          <Wand2 className="w-3.5 h-3.5" /> Interactive 3D Customizer &amp; Live
-          Quote
+          <Wand2 className="w-3.5 h-3.5" /> Interactive 3D Customizer &amp; Quote
         </span>
-        <h2 className="font-serif-editorial mt-2.5 text-3xl sm:text-5xl font-semibold tracking-tight text-[#1F191B]">
+        <h2 className="font-serif-editorial mt-2 text-2xl sm:text-5xl font-semibold tracking-tight text-[#1F191B]">
           Design Your{" "}
           <span className="italic text-[#7D2938]">3D Magazine &amp; Estimate</span>
         </h2>
-        <p className="mt-2 text-xs sm:text-base text-[#5C4C50]">
-          Personalize your cover, upload photos directly from your phone (no
-          Google Drive needed!), apply discounts, and send straight to our DM.
+        <p className="mt-1 text-xs sm:text-base text-[#5C4C50]">
+          4 quick steps — personalize your cover, attach photos from your phone,
+          and send straight to our Instagram DM.
         </p>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 sm:gap-10 items-start">
-        {/* LEFT: Sticky Live 3D Physical Magazine Preview + Live Receipt */}
-        <div className="lg:col-span-5 lg:sticky lg:top-24 space-y-6">
+      {/* MOBILE COMPACT LIVE QUOTE & TOGGLEABLE 3D PREVIEW DRAWER */}
+      <div className="lg:hidden mb-4 rounded-2xl bg-white/95 border border-[#E7D7C9] p-3 shadow-[0_12px_32px_rgba(31,25,27,0.07)]">
+        <div className="flex items-center justify-between gap-2.5">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div
+              style={{ backgroundColor: coverColor }}
+              className="h-12 w-9 rounded-md overflow-hidden border border-black/15 shrink-0 shadow-sm relative"
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={previewDesign.coverImage}
+                alt={previewDesign.title}
+                className="w-full h-full object-cover opacity-90"
+              />
+            </div>
+            <div className="min-w-0">
+              <p className="font-serif-editorial text-base font-semibold text-[#1F191B] truncate leading-tight">
+                {customTitle.trim() || activeDesign.title}
+              </p>
+              <p className="text-[11px] text-[#6D5A5E] truncate">
+                {activePackage.name} • {pricing.totalPages} Pages
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <div className="text-right">
+              <p className="text-[9px] uppercase tracking-wider font-bold text-[#7D2938]">
+                Est. Total
+              </p>
+              <p className="font-serif-editorial text-xl font-bold text-[#5B1924] leading-none">
+                ₹{pricing.finalTotal.toLocaleString("en-IN")}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setMobile3DOpen((v) => !v)}
+              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wider border transition ${
+                mobile3DOpen
+                  ? "bg-[#5B1924] text-white border-[#5B1924]"
+                  : "bg-[#FAF2F4] text-[#5B1924] border-[#E4B8C0]"
+              }`}
+            >
+              <BookOpen className="w-3 h-3" />
+              <span>3D</span>
+              <ChevronDown
+                className={`w-3 h-3 transition-transform ${
+                  mobile3DOpen ? "rotate-180" : ""
+                }`}
+              />
+            </button>
+          </div>
+        </div>
+
+        {mobile3DOpen && (
+          <div className="mt-3 pt-3 border-t border-[#EDE0D4]">
+            <Magazine3DFlipbook
+              design={previewDesign}
+              customTitle={customTitle.trim() || undefined}
+              customSubtitle={customSubtitle.trim() || undefined}
+              overrideCoverBg={coverColor}
+              pageCount={pricing.totalPages}
+              compact
+            />
+          </div>
+        )}
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-10 items-start">
+        {/* LEFT (DESKTOP ONLY): Sticky Live 3D Physical Magazine Preview + Live Receipt */}
+        <div className="hidden lg:block lg:col-span-5 lg:sticky lg:top-24 space-y-6">
           <div className="rounded-3xl bg-gradient-to-b from-white/90 to-[#F5EBE0]/95 border border-[#E7D7C9] p-4 sm:p-7 shadow-[0_24px_60px_rgba(31,25,27,0.09)]">
             <div className="flex items-center justify-between mb-2">
               <span className="text-[10px] font-bold uppercase tracking-[0.22em] text-[#7D2938]">
@@ -821,594 +898,758 @@ export default function Configurator3D({
           ) : (
             <form
               onSubmit={handleSubmit}
-              className="rounded-3xl bg-white/92 border border-[#E7D7C9] p-4 sm:p-8 shadow-[0_20px_55px_rgba(31,25,27,0.06)] space-y-6 sm:space-y-8 backdrop-blur-md"
+              className="rounded-3xl bg-white/94 border border-[#E7D7C9] p-4 sm:p-8 shadow-[0_20px_55px_rgba(31,25,27,0.06)] space-y-5 sm:space-y-6 backdrop-blur-md"
             >
-              {/* 1. Base Design Selection */}
-              <div>
-                <label className="block text-xs font-bold uppercase tracking-[0.2em] text-[#7D2938] mb-3">
-                  01 • Choose Magazine Edition Style
-                </label>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  {designs.map((d) => {
-                    const active = d.id === activeDesign.id;
-                    return (
-                      <button
-                        key={d.id}
-                        type="button"
-                        onClick={() => {
-                          setDesignId(d.id);
-                          setCoverColor(d.coverBg);
-                        }}
-                        className={`text-left rounded-2xl p-3.5 border transition flex items-center gap-3 ${
-                          active
-                            ? "border-[#5B1924] bg-[#FAF1F2] shadow-sm"
-                            : "border-[#E8DACD] bg-white hover:border-[#C8A5AD]"
-                        }`}
-                      >
-                        <span
-                          style={{ backgroundColor: d.coverBg }}
-                          className="h-9 w-7 rounded shrink-0 border border-black/15 shadow-sm"
-                        />
-                        <div className="min-w-0">
-                          <p className="font-serif-editorial text-lg font-semibold leading-tight text-[#1F191B] truncate">
-                            {d.title}
-                          </p>
-                          <p className="text-[11px] text-[#6E5A5E]">
-                            {d.category}
-                          </p>
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* 2. Service Package + Extra Pages Slider */}
-              <div>
-                <label className="block text-xs font-bold uppercase tracking-[0.2em] text-[#7D2938] mb-3">
-                  02 • Select Service Tier &amp; Page Count
-                </label>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  {packages.map((pkg) => {
-                    const active = pkg.id === activePackage.id;
-                    return (
-                      <button
-                        key={pkg.id}
-                        type="button"
-                        onClick={() => setPackageId(pkg.id)}
-                        className={`text-left rounded-2xl p-4 border transition relative ${
-                          active
-                            ? "border-[#5B1924] bg-[#5B1924] text-[#FAF3EC] shadow-md"
-                            : "border-[#E8DACD] bg-white text-[#1F191B] hover:border-[#C8A5AD]"
-                        }`}
-                      >
-                        {pkg.popular && (
-                          <span
-                            className={`inline-block mb-1.5 rounded-full px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider ${
-                              active
-                                ? "bg-[#F4D6DA] text-[#5B1924]"
-                                : "bg-[#F4D6DA]/80 text-[#5B1924]"
-                            }`}
-                          >
-                            Most Loved
-                          </span>
-                        )}
-                        <p className="font-serif-editorial text-xl font-semibold leading-tight">
-                          {pkg.name}
-                        </p>
-                        <p
-                          className={`text-xs mt-0.5 ${
-                            active ? "text-[#F4D6DA]" : "text-[#7A6569]"
-                          }`}
-                        >
-                          {pkg.pages} Custom Pages
-                        </p>
-                        <div className="mt-2 flex items-baseline gap-1.5">
-                          <span className="text-lg font-bold">
-                            ₹{pkg.price.toLocaleString("en-IN")}
-                          </span>
-                          {pkg.originalPrice &&
-                            pkg.originalPrice > pkg.price && (
-                              <span className="text-xs line-through opacity-65">
-                                ₹{pkg.originalPrice.toLocaleString("en-IN")}
-                              </span>
-                            )}
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {/* Extra Spreads Slider */}
-                <div className="mt-4 rounded-2xl bg-[#FAF4EC] border border-[#EAE0D3] p-4">
-                  <div className="flex items-center justify-between text-xs font-medium text-[#3B2D30] mb-2">
-                    <span>
-                      Need extra pages?{" "}
-                      <strong className="text-[#5B1924]">
-                        +{extraPages} extra pages
-                      </strong>{" "}
-                      (Total: {pricing.totalPages} pages)
-                    </span>
-                    <span>₹{settings.extraSpreadPrice} / 2-page spread</span>
-                  </div>
-                  <input
-                    type="range"
-                    min={0}
-                    max={20}
-                    step={2}
-                    value={extraPages}
-                    onChange={(e) => setExtraPages(Number(e.target.value))}
-                    className="w-full accent-[#5B1924] cursor-pointer"
-                  />
-                </div>
-              </div>
-
-              {/* 3. Live 3D Cover Text & Colorway */}
-              <div>
-                <label className="block text-xs font-bold uppercase tracking-[0.2em] text-[#7D2938] mb-3">
-                  03 • Live 3D Cover Title &amp; Colorway
-                </label>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
-                  <input
-                    type="text"
-                    maxLength={32}
-                    value={customTitle}
-                    onChange={(e) => setCustomTitle(e.target.value)}
-                    placeholder={`Cover Masthead (e.g. ${activeDesign.title.toUpperCase()})`}
-                    className="rounded-xl border border-[#DFCFC1] bg-white px-3.5 py-2.5 text-base sm:text-sm focus:border-[#5B1924] focus:outline-none"
-                  />
-                  <input
-                    type="text"
-                    maxLength={48}
-                    value={customSubtitle}
-                    onChange={(e) => setCustomSubtitle(e.target.value)}
-                    placeholder="Cover Subtitle (e.g. VOL. 01 • RHEA & KABIR)"
-                    className="rounded-xl border border-[#DFCFC1] bg-white px-3.5 py-2.5 text-base sm:text-sm focus:border-[#5B1924] focus:outline-none"
-                  />
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2">
-                  {COVER_SWATCHES.map((swatch) => (
+              {/* 4-Step Interactive Wizard Progress Tabs */}
+              <div className="grid grid-cols-4 gap-1.5 p-1 rounded-2xl bg-[#FAF4EC] border border-[#E8D9CB]">
+                {(
+                  [
+                    { step: 1, short: "1. Cover", full: "1 • Cover & Tier" },
+                    { step: 2, short: "2. Photos", full: "2 • Photos & Extras" },
+                    { step: 3, short: "3. Offer", full: "3 • Offer & Pay" },
+                    { step: 4, short: "4. Send", full: "4 • Details & DM" },
+                  ] as const
+                ).map((item) => {
+                  const active = wizardStep === item.step;
+                  const done = wizardStep > item.step;
+                  return (
                     <button
-                      key={swatch.hex}
+                      key={item.step}
                       type="button"
-                      onClick={() => setCoverColor(swatch.hex)}
-                      className={`inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-xs border transition ${
-                        coverColor.toLowerCase() === swatch.hex.toLowerCase()
-                          ? "border-[#5B1924] bg-[#FAF0F2] font-semibold"
-                          : "border-[#E5D6C8] bg-white"
+                      onClick={() => goToStep(item.step)}
+                      className={`rounded-xl py-2 px-1.5 text-center text-[11px] sm:text-xs font-semibold transition ${
+                        active
+                          ? "bg-[#5B1924] text-[#FAF3EC] shadow-sm"
+                          : done
+                          ? "bg-white text-[#5B1924]"
+                          : "text-[#6D5A5E] hover:text-[#1F191B]"
                       }`}
                     >
-                      <span
-                        style={{ backgroundColor: swatch.hex }}
-                        className="h-3.5 w-3.5 rounded-full border border-black/20"
-                      />
-                      {swatch.name}
+                      <span className="sm:hidden">{item.short}</span>
+                      <span className="hidden sm:inline">{item.full}</span>
                     </button>
-                  ))}
-                  <label className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs border border-[#E5D6C8] bg-white cursor-pointer">
-                    <input
-                      type="color"
-                      value={coverColor}
-                      onChange={(e) => setCoverColor(e.target.value)}
-                      className="h-4 w-4 border-0 bg-transparent cursor-pointer"
-                    />
-                    Custom Hue
-                  </label>
-                </div>
+                  );
+                })}
               </div>
 
-              {/* 4. Add-ons & Private Vault */}
-              <div>
-                <label className="block text-xs font-bold uppercase tracking-[0.2em] text-[#7D2938] mb-3">
-                  04 • Privacy &amp; Finishing Touches
-                </label>
-                <div className="space-y-2.5">
-                  {addons.map((addon) => {
-                    const checked = selectedAddonIds.includes(addon.id);
-                    return (
-                      <div
-                        key={addon.id}
-                        onClick={() => toggleAddon(addon.id)}
-                        className={`cursor-pointer rounded-2xl p-3.5 border transition flex items-start justify-between gap-3 ${
-                          checked
-                            ? "border-[#5B1924] bg-[#FAF1F2]/80"
-                            : "border-[#E8DACD] bg-white hover:border-[#CBB0B6]"
-                        }`}
-                      >
-                        <div className="flex items-start gap-3">
-                          <div
-                            className={`mt-0.5 h-5 w-5 rounded-md flex items-center justify-center border ${
-                              checked
-                                ? "bg-[#5B1924] border-[#5B1924] text-white"
-                                : "border-[#C8B7AC] bg-white"
+              {/* STEP 1: EDITION STYLE, SERVICE TIER & COVER PERSONALIZATION */}
+              {wizardStep === 1 && (
+                <div className="space-y-5">
+                  {/* 1. Base Design Selection */}
+                  <div>
+                    <label className="block text-xs font-bold uppercase tracking-[0.18em] text-[#7D2938] mb-2.5">
+                      01 • Choose Magazine Edition Style
+                    </label>
+                    <div className="grid grid-cols-2 gap-2 sm:gap-2.5">
+                      {designs.map((d) => {
+                        const active = d.id === activeDesign.id;
+                        return (
+                          <button
+                            key={d.id}
+                            type="button"
+                            onClick={() => {
+                              setDesignId(d.id);
+                              setCoverColor(d.coverBg);
+                            }}
+                            className={`text-left rounded-2xl p-2.5 sm:p-3.5 border transition flex items-center gap-2.5 ${
+                              active
+                                ? "border-[#5B1924] bg-[#FAF1F2] shadow-sm"
+                                : "border-[#E8DACD] bg-white hover:border-[#C8A5AD]"
                             }`}
                           >
-                            {checked && <Check className="w-3.5 h-3.5" />}
-                          </div>
-                          <div>
-                            <div className="flex flex-wrap items-center gap-2">
-                              <p className="text-sm font-semibold text-[#1F191B]">
-                                {addon.name}
-                              </p>
-                              {addon.badge && (
-                                <span className="rounded-full bg-[#F4D6DA] px-2 py-0.5 text-[10px] font-bold text-[#5B1924]">
-                                  {addon.badge}
-                                </span>
-                              )}
+                            <div
+                              style={{ backgroundColor: d.coverBg }}
+                              className="h-11 w-8 rounded overflow-hidden shrink-0 border border-black/15 shadow-sm"
+                            >
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img
+                                src={d.coverImage}
+                                alt={d.title}
+                                className="w-full h-full object-cover"
+                              />
                             </div>
-                            <p className="text-xs text-[#655458] mt-0.5">
-                              {addon.description}
-                            </p>
-                          </div>
-                        </div>
-                        <span className="shrink-0 text-xs font-bold text-[#5B1924]">
-                          {addon.price === 0 ? "FREE" : `+₹${addon.price}`}
-                        </span>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
+                            <div className="min-w-0">
+                              <p className="font-serif-editorial text-sm sm:text-lg font-semibold leading-tight text-[#1F191B] line-clamp-1">
+                                {d.title}
+                              </p>
+                              <p className="text-[10px] sm:text-[11px] text-[#6E5A5E] truncate">
+                                {d.category}
+                              </p>
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
 
-              {/* 5. Direct Camera-Roll Photo Upload (No Google Drive Needed!) */}
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <label className="block text-xs font-bold uppercase tracking-[0.2em] text-[#7D2938]">
-                    05 • Upload Photos Directly From Phone (Optional)
-                  </label>
-                  {uploadedPhotos.length > 0 && (
-                    <span className="rounded-full bg-emerald-100 text-emerald-800 px-2.5 py-0.5 text-[10px] font-bold">
-                      {uploadedPhotos.length} Photos Attached
-                    </span>
-                  )}
-                </div>
-
-                <label className="flex flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-[#DFBFC6] bg-[#FAF2F4]/70 hover:bg-[#FAF2F4] p-5 text-center cursor-pointer transition">
-                  <span className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-[#5B1924] shadow-sm">
-                    {uploadingPhotos ? (
-                      <Loader2 className="w-5 h-5 animate-spin" />
-                    ) : (
-                      <ImagePlus className="w-5 h-5" />
-                    )}
-                  </span>
+                  {/* 2. Service Package + Extra Pages Slider */}
                   <div>
-                    <p className="text-xs sm:text-sm font-semibold text-[#1F191B]">
-                      {uploadingPhotos
-                        ? uploadProgressText || "Uploading your photos..."
-                        : "Tap to pick photos straight from your Camera Roll"}
-                    </p>
-                    <p className="text-[11px] text-[#6B585C] mt-0.5">
-                      Skip Google Drive! Upload now or add more anytime on your
-                      order tracker link.
-                    </p>
-                  </div>
-                  <input
-                    type="file"
-                    accept="image/*"
-                    multiple
-                    disabled={uploadingPhotos}
-                    onChange={(e) => handlePhotoBatchUpload(e.target.files)}
-                    className="hidden"
-                  />
-                </label>
-
-                {uploadedPhotos.length > 0 && (
-                  <div className="grid grid-cols-3 sm:grid-cols-5 gap-2.5 pt-1">
-                    {uploadedPhotos.map((photo) => (
-                      <div
-                        key={photo.id}
-                        className="relative group rounded-xl bg-white p-1.5 border border-[#E7D8CA] shadow-sm"
-                      >
-                        <div className="aspect-square rounded-lg overflow-hidden bg-[#F3ECE3]">
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img
-                            src={photo.url}
-                            alt={photo.name}
-                            className="w-full h-full object-cover"
-                          />
-                        </div>
-                        <input
-                          type="text"
-                          value={photo.caption || ""}
-                          onChange={(e) =>
-                            setUploadedPhotos((prev) =>
-                              prev.map((p) =>
-                                p.id === photo.id
-                                  ? { ...p, caption: e.target.value }
-                                  : p
-                              )
-                            )
-                          }
-                          placeholder="Note..."
-                          className="mt-1 w-full text-[10px] px-1 py-0.5 rounded border border-transparent focus:border-[#DFCFC1] focus:outline-none truncate"
-                        />
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setUploadedPhotos((prev) =>
-                              prev.filter((p) => p.id !== photo.id)
-                            )
-                          }
-                          className="absolute -top-1.5 -right-1.5 h-5 w-5 rounded-full bg-[#1F191B] text-white flex items-center justify-center shadow"
-                          title="Remove photo"
-                        >
-                          <Trash2 className="w-2.5 h-2.5" />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                )}
-
-                <input
-                  type="url"
-                  value={driveLink}
-                  onChange={(e) => setDriveLink(e.target.value)}
-                  placeholder="Or paste a Google Drive folder link (optional — can share later too!)"
-                  className="w-full rounded-xl border border-[#DFCFC1] bg-white px-3.5 py-2.5 text-base sm:text-sm focus:border-[#5B1924] focus:outline-none"
-                />
-              </div>
-
-              {/* 6. Promo / Discount Code */}
-              <div>
-                <label className="block text-xs font-bold uppercase tracking-[0.2em] text-[#7D2938] mb-2.5">
-                  06 • Studio Discount / Promo Code
-                </label>
-                <div className="flex gap-2">
-                  <div className="relative flex-1">
-                    <Tag className="w-4 h-4 text-[#8C6D73] absolute left-3.5 top-1/2 -translate-y-1/2" />
-                    <input
-                      type="text"
-                      value={couponInput}
-                      onChange={(e) =>
-                        setCouponInput(e.target.value.toUpperCase())
-                      }
-                      placeholder="Enter promo code (e.g. MEMORY15)"
-                      className="w-full rounded-xl border border-[#DFCFC1] bg-white pl-10 pr-3.5 py-2.5 text-base sm:text-sm uppercase focus:border-[#5B1924] focus:outline-none"
-                    />
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => handleApplyCoupon()}
-                    className="rounded-xl bg-[#1F191B] text-[#FAF5EF] px-5 py-2.5 text-xs font-semibold uppercase tracking-wider hover:bg-[#5B1924] transition"
-                  >
-                    Apply
-                  </button>
-                </div>
-
-                {coupons.length > 0 && (
-                  <div className="mt-2.5 flex flex-wrap items-center gap-2">
-                    <span className="text-[11px] text-[#7A6569]">
-                      Available offers:
-                    </span>
-                    {coupons.map((c) => (
-                      <button
-                        key={c.id}
-                        type="button"
-                        onClick={() => handleApplyCoupon(c.code)}
-                        className="inline-flex items-center gap-1 rounded-full bg-[#F4D6DA]/60 border border-[#E3B8C0] px-2.5 py-0.5 text-[11px] font-semibold text-[#5B1924] hover:bg-[#F4D6DA] transition"
-                      >
-                        <Sparkles className="w-3 h-3" /> {c.code} ({c.label})
-                      </button>
-                    ))}
-                  </div>
-                )}
-
-                {couponFeedback && (
-                  <p className="mt-2 text-xs font-medium text-[#7D2938]">
-                    {couponFeedback}
-                  </p>
-                )}
-              </div>
-
-              {/* 7. Booking Mode & Optional Instant UPI Slot Lock */}
-              <div className="space-y-3">
-                <label className="block text-xs font-bold uppercase tracking-[0.2em] text-[#7D2938]">
-                  07 • Booking &amp; Payment Preference
-                </label>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                  {[
-                    {
-                      id: "pay_after_dm",
-                      title: "Pay After DM Chat",
-                      sub: "₹0 now • Finalize in DM",
-                    },
-                    {
-                      id: "slot_advance",
-                      title: "Lock Priority Slot",
-                      sub: `₹${settings.slotAdvanceAmount || 499} UPI Advance`,
-                    },
-                    {
-                      id: "full_upi",
-                      title: "Full UPI Booking",
-                      sub: `₹${pricing.finalTotal.toLocaleString("en-IN")} via UPI`,
-                    },
-                  ].map((opt) => {
-                    const active = paymentOption === opt.id;
-                    return (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        onClick={() =>
-                          setPaymentOption(
-                            opt.id as
-                              | "pay_after_dm"
-                              | "slot_advance"
-                              | "full_upi"
-                          )
-                        }
-                        className={`text-left rounded-2xl p-3 border transition ${
-                          active
-                            ? "border-[#5B1924] bg-[#FAF1F2] shadow-sm"
-                            : "border-[#E8DACD] bg-white hover:border-[#C8A5AD]"
-                        }`}
-                      >
-                        <p className="text-xs font-bold text-[#1F191B]">
-                          {opt.title}
-                        </p>
-                        <p className="text-[11px] text-[#7D2938] mt-0.5">
-                          {opt.sub}
-                        </p>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {paymentOption !== "pay_after_dm" && (
-                  <div className="rounded-2xl bg-[#FAF4EC] border border-[#E7D7C8] p-4 space-y-3">
-                    {settings.upiId ? (
-                      <div className="flex flex-col sm:flex-row items-center gap-4">
-                        <div className="bg-white p-2 rounded-xl border border-[#E6D7C8] shrink-0">
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img
-                            src={`https://api.qrserver.com/v1/create-qr-code/?size=140x140&data=${encodeURIComponent(
-                              upiUri
-                            )}`}
-                            alt="UPI Payment QR"
-                            className="w-28 h-28 object-contain"
-                          />
-                        </div>
-                        <div className="space-y-2 text-center sm:text-left flex-1">
-                          <p className="text-xs font-bold text-[#1F191B]">
-                            Pay ₹{upiDueAmount.toLocaleString("en-IN")} to{" "}
-                            <span className="font-mono text-[#5B1924]">
-                              {settings.upiId}
-                            </span>
-                          </p>
-                          <a
-                            href={upiUri}
-                            className="inline-flex items-center gap-1.5 rounded-full bg-[#5B1924] text-white px-4 py-2 text-xs font-semibold"
+                    <label className="block text-xs font-bold uppercase tracking-[0.18em] text-[#7D2938] mb-2.5">
+                      02 • Select Service Tier &amp; Page Count
+                    </label>
+                    <div className="grid grid-cols-3 gap-2 sm:gap-3">
+                      {packages.map((pkg) => {
+                        const active = pkg.id === activePackage.id;
+                        return (
+                          <button
+                            key={pkg.id}
+                            type="button"
+                            onClick={() => setPackageId(pkg.id)}
+                            className={`text-left rounded-2xl p-2.5 sm:p-4 border transition relative ${
+                              active
+                                ? "border-[#5B1924] bg-[#5B1924] text-[#FAF3EC] shadow-md"
+                                : "border-[#E8DACD] bg-white text-[#1F191B] hover:border-[#C8A5AD]"
+                            }`}
                           >
-                            <CreditCard className="w-3.5 h-3.5" /> Tap to Open
-                            GPay / PhonePe / Paytm
-                          </a>
-                          <p className="text-[11px] text-[#6B595D]">
-                            After paying, attach your payment screenshot below
-                            for instant slot verification!
-                          </p>
-                        </div>
-                      </div>
-                    ) : (
-                      <p className="text-xs text-[#5B494D]">
-                        We’ll share our official UPI QR right inside DM for{" "}
-                        <strong>₹{upiDueAmount.toLocaleString("en-IN")}</strong>{" "}
-                        — or if you already paid, attach your screenshot below:
-                      </p>
-                    )}
+                            {pkg.popular && (
+                              <span
+                                className={`inline-block mb-1 rounded-full px-1.5 py-0.5 text-[8px] sm:text-[9px] font-bold uppercase tracking-wider ${
+                                  active
+                                    ? "bg-[#F4D6DA] text-[#5B1924]"
+                                    : "bg-[#F4D6DA]/80 text-[#5B1924]"
+                                }`}
+                              >
+                                Popular
+                              </span>
+                            )}
+                            <p className="font-serif-editorial text-sm sm:text-xl font-semibold leading-tight line-clamp-1">
+                              {pkg.name.replace("The ", "")}
+                            </p>
+                            <p
+                              className={`text-[10px] sm:text-xs mt-0.5 ${
+                                active ? "text-[#F4D6DA]" : "text-[#7A6569]"
+                              }`}
+                            >
+                              {pkg.pages} Pages
+                            </p>
+                            <div className="mt-1.5 flex flex-wrap items-baseline gap-1">
+                              <span className="text-sm sm:text-lg font-bold">
+                                ₹{pkg.price.toLocaleString("en-IN")}
+                              </span>
+                              {pkg.originalPrice &&
+                                pkg.originalPrice > pkg.price && (
+                                  <span className="hidden sm:inline text-xs line-through opacity-65">
+                                    ₹{pkg.originalPrice.toLocaleString("en-IN")}
+                                  </span>
+                                )}
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                      <label className="inline-flex items-center justify-center gap-2 rounded-xl bg-white border border-[#DCCAB9] px-3.5 py-2.5 text-xs font-semibold text-[#5B1924] cursor-pointer hover:border-[#5B1924]">
-                        <Camera className="w-4 h-4" />
-                        {uploadingPaymentShot
-                          ? "Uploading Screenshot..."
-                          : paymentScreenshotUrl
-                          ? "✓ Payment Screenshot Attached"
-                          : "Upload Payment Screenshot"}
-                        <input
-                          type="file"
-                          accept="image/*"
-                          className="hidden"
-                          onChange={(e) =>
-                            handlePaymentScreenshotUpload(e.target.files?.[0])
-                          }
-                        />
-                      </label>
+                    {/* Extra Spreads Slider */}
+                    <div className="mt-3 rounded-2xl bg-[#FAF4EC] border border-[#EAE0D3] p-3.5">
+                      <div className="flex items-center justify-between text-[11px] sm:text-xs font-medium text-[#3B2D30] mb-1.5">
+                        <span>
+                          Extra pages:{" "}
+                          <strong className="text-[#5B1924]">
+                            +{extraPages} pages
+                          </strong>{" "}
+                          (Total: {pricing.totalPages}p)
+                        </span>
+                        <span>₹{settings.extraSpreadPrice}/spread</span>
+                      </div>
                       <input
-                        type="text"
-                        value={paymentUtr}
-                        onChange={(e) => setPaymentUtr(e.target.value)}
-                        placeholder="UPI Ref / UTR No. (optional)"
-                        className="rounded-xl border border-[#DFCFC1] bg-white px-3.5 py-2 text-base sm:text-xs focus:border-[#5B1924] focus:outline-none"
+                        type="range"
+                        min={0}
+                        max={20}
+                        step={2}
+                        value={extraPages}
+                        onChange={(e) => setExtraPages(Number(e.target.value))}
+                        className="w-full accent-[#5B1924] cursor-pointer"
                       />
                     </div>
                   </div>
-                )}
-              </div>
 
-              {/* 8. Contact, Detailed Requirements & Direct Redirect to Instagram DM */}
-              <div className="pt-2 border-t border-[#EAE0D5] space-y-3.5">
-                <label className="block text-xs font-bold uppercase tracking-[0.2em] text-[#7D2938]">
-                  08 • Your Details &amp; What You Need in Detail
-                </label>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <input
-                    type="text"
-                    required
-                    value={customerName}
-                    onChange={(e) => setCustomerName(e.target.value)}
-                    placeholder="Your Full Name *"
-                    className="rounded-xl border border-[#DFCFC1] bg-white px-3.5 py-2.5 text-base sm:text-sm focus:border-[#5B1924] focus:outline-none"
-                  />
-                  <input
-                    type="tel"
-                    required
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    placeholder="WhatsApp / Phone Number *"
-                    className="rounded-xl border border-[#DFCFC1] bg-white px-3.5 py-2.5 text-base sm:text-sm focus:border-[#5B1924] focus:outline-none"
-                  />
+                  {/* 3. Live 3D Cover Text & Colorway */}
+                  <div>
+                    <label className="block text-xs font-bold uppercase tracking-[0.18em] text-[#7D2938] mb-2.5">
+                      03 • Cover Title &amp; Colorway (Optional)
+                    </label>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-2.5">
+                      <input
+                        type="text"
+                        maxLength={32}
+                        value={customTitle}
+                        onChange={(e) => setCustomTitle(e.target.value)}
+                        placeholder={`Masthead (e.g. ${activeDesign.title.toUpperCase()})`}
+                        className="rounded-xl border border-[#DFCFC1] bg-white px-3.5 py-2.5 text-base sm:text-sm focus:border-[#5B1924] focus:outline-none"
+                      />
+                      <input
+                        type="text"
+                        maxLength={48}
+                        value={customSubtitle}
+                        onChange={(e) => setCustomSubtitle(e.target.value)}
+                        placeholder="Subtitle (e.g. VOL. 01 • RHEA & KABIR)"
+                        className="rounded-xl border border-[#DFCFC1] bg-white px-3.5 py-2.5 text-base sm:text-sm focus:border-[#5B1924] focus:outline-none"
+                      />
+                    </div>
+
+                    <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar sm:flex-wrap">
+                      {COVER_SWATCHES.map((swatch) => (
+                        <button
+                          key={swatch.hex}
+                          type="button"
+                          onClick={() => setCoverColor(swatch.hex)}
+                          className={`shrink-0 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[11px] sm:text-xs border transition ${
+                            coverColor.toLowerCase() ===
+                            swatch.hex.toLowerCase()
+                              ? "border-[#5B1924] bg-[#FAF0F2] font-semibold"
+                              : "border-[#E5D6C8] bg-white"
+                          }`}
+                        >
+                          <span
+                            style={{ backgroundColor: swatch.hex }}
+                            className="h-3.5 w-3.5 rounded-full border border-black/20"
+                          />
+                          {swatch.name}
+                        </button>
+                      ))}
+                      <label className="shrink-0 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[11px] sm:text-xs border border-[#E5D6C8] bg-white cursor-pointer">
+                        <input
+                          type="color"
+                          value={coverColor}
+                          onChange={(e) => setCoverColor(e.target.value)}
+                          className="h-3.5 w-3.5 border-0 bg-transparent cursor-pointer"
+                        />
+                        Custom
+                      </label>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => goToStep(2)}
+                    className="w-full rounded-full bg-[#5B1924] py-3.5 px-6 text-xs font-semibold uppercase tracking-[0.16em] text-[#FAF3EC] hover:bg-[#44111A] transition shadow-md flex items-center justify-center gap-2"
+                  >
+                    <span>Next: Photos &amp; Privacy</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <input
-                    type="text"
-                    value={occasion}
-                    onChange={(e) => setOccasion(e.target.value)}
-                    placeholder="Occasion (e.g. 25th Anniversary)"
-                    className="rounded-xl border border-[#DFCFC1] bg-white px-3.5 py-2.5 text-base sm:text-sm focus:border-[#5B1924] focus:outline-none"
-                  />
-                  <input
-                    type="date"
-                    value={occasionDate}
-                    onChange={(e) => setOccasionDate(e.target.value)}
-                    className="rounded-xl border border-[#DFCFC1] bg-white px-3.5 py-2.5 text-base sm:text-sm text-[#4D3D41] focus:border-[#5B1924] focus:outline-none"
-                  />
-                  <input
-                    type="text"
-                    maxLength={6}
-                    value={pinCode}
-                    onChange={(e) =>
-                      setPinCode(e.target.value.replace(/\D/g, "").slice(0, 6))
-                    }
-                    placeholder="Delivery PIN Code"
-                    className="rounded-xl border border-[#DFCFC1] bg-white px-3.5 py-2.5 text-base sm:text-sm focus:border-[#5B1924] focus:outline-none"
-                  />
+              )}
+
+              {/* STEP 2: PRIVACY VAULT, ADD-ONS & DIRECT CAMERA-ROLL PHOTOS */}
+              {wizardStep === 2 && (
+                <div className="space-y-5">
+                  <div>
+                    <label className="block text-xs font-bold uppercase tracking-[0.18em] text-[#7D2938] mb-2.5">
+                      04 • Privacy &amp; Finishing Touches
+                    </label>
+                    <div className="space-y-2">
+                      {addons.map((addon) => {
+                        const checked = selectedAddonIds.includes(addon.id);
+                        return (
+                          <div
+                            key={addon.id}
+                            onClick={() => toggleAddon(addon.id)}
+                            className={`cursor-pointer rounded-2xl p-3 border transition flex items-start justify-between gap-3 ${
+                              checked
+                                ? "border-[#5B1924] bg-[#FAF1F2]/80"
+                                : "border-[#E8DACD] bg-white hover:border-[#CBB0B6]"
+                            }`}
+                          >
+                            <div className="flex items-start gap-2.5">
+                              <div
+                                className={`mt-0.5 h-5 w-5 shrink-0 rounded-md flex items-center justify-center border ${
+                                  checked
+                                    ? "bg-[#5B1924] border-[#5B1924] text-white"
+                                    : "border-[#C8B7AC] bg-white"
+                                }`}
+                              >
+                                {checked && <Check className="w-3.5 h-3.5" />}
+                              </div>
+                              <div>
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <p className="text-xs sm:text-sm font-semibold text-[#1F191B]">
+                                    {addon.name}
+                                  </p>
+                                  {addon.badge && (
+                                    <span className="rounded-full bg-[#F4D6DA] px-2 py-0.5 text-[9px] sm:text-[10px] font-bold text-[#5B1924]">
+                                      {addon.badge}
+                                    </span>
+                                  )}
+                                </div>
+                                <p className="text-[11px] sm:text-xs text-[#655458] mt-0.5 leading-snug">
+                                  {addon.description}
+                                </p>
+                              </div>
+                            </div>
+                            <span className="shrink-0 text-xs font-bold text-[#5B1924]">
+                              {addon.price === 0 ? "FREE" : `+₹${addon.price}`}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Direct Camera-Roll Photo Upload */}
+                  <div className="space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <label className="block text-xs font-bold uppercase tracking-[0.18em] text-[#7D2938]">
+                        05 • Attach Photos From Phone (Optional)
+                      </label>
+                      {uploadedPhotos.length > 0 && (
+                        <span className="rounded-full bg-emerald-100 text-emerald-800 px-2.5 py-0.5 text-[10px] font-bold">
+                          {uploadedPhotos.length} Attached
+                        </span>
+                      )}
+                    </div>
+
+                    <label className="flex flex-col items-center justify-center gap-1.5 rounded-2xl border-2 border-dashed border-[#DFBFC6] bg-[#FAF2F4]/70 hover:bg-[#FAF2F4] p-4 text-center cursor-pointer transition">
+                      <span className="flex h-9 w-9 items-center justify-center rounded-full bg-white text-[#5B1924] shadow-sm">
+                        {uploadingPhotos ? (
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                        ) : (
+                          <ImagePlus className="w-4 h-4" />
+                        )}
+                      </span>
+                      <div>
+                        <p className="text-xs sm:text-sm font-semibold text-[#1F191B]">
+                          {uploadingPhotos
+                            ? uploadProgressText || "Uploading your photos..."
+                            : "Tap to pick photos from Camera Roll"}
+                        </p>
+                        <p className="text-[11px] text-[#6B585C] mt-0.5">
+                          Upload now or add anytime later on your order tracker.
+                        </p>
+                      </div>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        multiple
+                        disabled={uploadingPhotos}
+                        onChange={(e) => handlePhotoBatchUpload(e.target.files)}
+                        className="hidden"
+                      />
+                    </label>
+
+                    {uploadedPhotos.length > 0 && (
+                      <div className="grid grid-cols-3 sm:grid-cols-5 gap-2 pt-1">
+                        {uploadedPhotos.map((photo) => (
+                          <div
+                            key={photo.id}
+                            className="relative group rounded-xl bg-white p-1.5 border border-[#E7D8CA] shadow-sm"
+                          >
+                            <div className="aspect-square rounded-lg overflow-hidden bg-[#F3ECE3]">
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img
+                                src={photo.url}
+                                alt={photo.name}
+                                className="w-full h-full object-cover"
+                              />
+                            </div>
+                            <input
+                              type="text"
+                              value={photo.caption || ""}
+                              onChange={(e) =>
+                                setUploadedPhotos((prev) =>
+                                  prev.map((p) =>
+                                    p.id === photo.id
+                                      ? { ...p, caption: e.target.value }
+                                      : p
+                                  )
+                                )
+                              }
+                              placeholder="Note..."
+                              className="mt-1 w-full text-[10px] px-1 py-0.5 rounded border border-transparent focus:border-[#DFCFC1] focus:outline-none truncate"
+                            />
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setUploadedPhotos((prev) =>
+                                  prev.filter((p) => p.id !== photo.id)
+                                )
+                              }
+                              className="absolute -top-1.5 -right-1.5 h-5 w-5 rounded-full bg-[#1F191B] text-white flex items-center justify-center shadow"
+                              title="Remove photo"
+                            >
+                              <Trash2 className="w-2.5 h-2.5" />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    <input
+                      type="url"
+                      value={driveLink}
+                      onChange={(e) => setDriveLink(e.target.value)}
+                      placeholder="Or paste Google Drive folder link (optional)"
+                      className="w-full rounded-xl border border-[#DFCFC1] bg-white px-3.5 py-2.5 text-base sm:text-sm focus:border-[#5B1924] focus:outline-none"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-2.5 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => goToStep(1)}
+                      className="col-span-1 rounded-full bg-white border border-[#DECBC0] py-3.5 px-3 text-xs font-semibold text-[#1F191B] flex items-center justify-center gap-1"
+                    >
+                      <ArrowLeft className="w-3.5 h-3.5" /> Back
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => goToStep(3)}
+                      className="col-span-2 rounded-full bg-[#5B1924] py-3.5 px-4 text-xs font-semibold uppercase tracking-[0.14em] text-[#FAF3EC] hover:bg-[#44111A] transition shadow-md flex items-center justify-center gap-2"
+                    >
+                      <span>Next: Offer &amp; Payment</span>
+                      <ArrowRight className="w-4 h-4" />
+                    </button>
+                  </div>
                 </div>
+              )}
 
-                <textarea
-                  rows={3}
-                  value={storyNotes}
-                  onChange={(e) => setStoryNotes(e.target.value)}
-                  placeholder="Write what you need in detail (chapters, cutout spread ideas, inside jokes, letters, Spotify song name...)"
-                  className="w-full rounded-xl border border-[#DFCFC1] bg-white px-3.5 py-2.5 text-base sm:text-sm focus:border-[#5B1924] focus:outline-none"
-                />
+              {/* STEP 3: PROMO CODE, UPI PREFERENCE & MOBILE QUOTE RECEIPT */}
+              {wizardStep === 3 && (
+                <div className="space-y-5">
+                  <div>
+                    <label className="block text-xs font-bold uppercase tracking-[0.18em] text-[#7D2938] mb-2.5">
+                      06 • Studio Discount / Promo Code
+                    </label>
+                    <div className="flex gap-2">
+                      <div className="relative flex-1">
+                        <Tag className="w-4 h-4 text-[#8C6D73] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                        <input
+                          type="text"
+                          value={couponInput}
+                          onChange={(e) =>
+                            setCouponInput(e.target.value.toUpperCase())
+                          }
+                          placeholder="Promo code (e.g. MEMORY15)"
+                          className="w-full rounded-xl border border-[#DFCFC1] bg-white pl-10 pr-3.5 py-2.5 text-base sm:text-sm uppercase focus:border-[#5B1924] focus:outline-none"
+                        />
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleApplyCoupon()}
+                        className="rounded-xl bg-[#1F191B] text-[#FAF5EF] px-4 sm:px-5 py-2.5 text-xs font-semibold uppercase tracking-wider hover:bg-[#5B1924] transition"
+                      >
+                        Apply
+                      </button>
+                    </div>
 
-                {submitError && (
-                  <p className="text-xs font-semibold text-red-600">
-                    {submitError}
+                    {coupons.length > 0 && (
+                      <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                        <span className="text-[11px] text-[#7A6569]">
+                          Tap to apply:
+                        </span>
+                        {coupons.map((c) => (
+                          <button
+                            key={c.id}
+                            type="button"
+                            onClick={() => handleApplyCoupon(c.code)}
+                            className="inline-flex items-center gap-1 rounded-full bg-[#F4D6DA]/60 border border-[#E3B8C0] px-2.5 py-0.5 text-[11px] font-semibold text-[#5B1924] hover:bg-[#F4D6DA] transition"
+                          >
+                            <Sparkles className="w-3 h-3" /> {c.code} ({c.label}
+                            )
+                          </button>
+                        ))}
+                      </div>
+                    )}
+
+                    {couponFeedback && (
+                      <p className="mt-2 text-xs font-medium text-[#7D2938]">
+                        {couponFeedback}
+                      </p>
+                    )}
+                  </div>
+
+                  {/* Booking Mode & Optional Instant UPI Slot Lock */}
+                  <div className="space-y-3">
+                    <label className="block text-xs font-bold uppercase tracking-[0.18em] text-[#7D2938]">
+                      07 • Booking &amp; Payment Preference
+                    </label>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                      {[
+                        {
+                          id: "pay_after_dm",
+                          title: "Pay After DM Chat",
+                          sub: "₹0 now • Finalize in DM",
+                        },
+                        {
+                          id: "slot_advance",
+                          title: "Lock Priority Slot",
+                          sub: `₹${settings.slotAdvanceAmount || 499} UPI Advance`,
+                        },
+                        {
+                          id: "full_upi",
+                          title: "Full UPI Booking",
+                          sub: `₹${pricing.finalTotal.toLocaleString("en-IN")} via UPI`,
+                        },
+                      ].map((opt) => {
+                        const active = paymentOption === opt.id;
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() =>
+                              setPaymentOption(
+                                opt.id as
+                                  | "pay_after_dm"
+                                  | "slot_advance"
+                                  | "full_upi"
+                              )
+                            }
+                            className={`text-left rounded-2xl p-3 border transition flex sm:block items-center justify-between ${
+                              active
+                                ? "border-[#5B1924] bg-[#FAF1F2] shadow-sm"
+                                : "border-[#E8DACD] bg-white hover:border-[#C8A5AD]"
+                            }`}
+                          >
+                            <p className="text-xs font-bold text-[#1F191B]">
+                              {opt.title}
+                            </p>
+                            <p className="text-[11px] text-[#7D2938] sm:mt-0.5">
+                              {opt.sub}
+                            </p>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {paymentOption !== "pay_after_dm" && (
+                      <div className="rounded-2xl bg-[#FAF4EC] border border-[#E7D7C8] p-3.5 space-y-3">
+                        {settings.upiId ? (
+                          <div className="flex flex-col sm:flex-row items-center gap-3.5">
+                            <div className="bg-white p-2 rounded-xl border border-[#E6D7C8] shrink-0">
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img
+                                src={`https://api.qrserver.com/v1/create-qr-code/?size=140x140&data=${encodeURIComponent(
+                                  upiUri
+                                )}`}
+                                alt="UPI Payment QR"
+                                className="w-24 h-24 object-contain"
+                              />
+                            </div>
+                            <div className="space-y-2 text-center sm:text-left flex-1">
+                              <p className="text-xs font-bold text-[#1F191B]">
+                                Pay ₹{upiDueAmount.toLocaleString("en-IN")} to{" "}
+                                <span className="font-mono text-[#5B1924]">
+                                  {settings.upiId}
+                                </span>
+                              </p>
+                              <a
+                                href={upiUri}
+                                className="inline-flex items-center gap-1.5 rounded-full bg-[#5B1924] text-white px-4 py-2 text-xs font-semibold"
+                              >
+                                <CreditCard className="w-3.5 h-3.5" /> Open UPI
+                                App
+                              </a>
+                            </div>
+                          </div>
+                        ) : (
+                          <p className="text-xs text-[#5B494D]">
+                            We’ll share our official UPI QR inside DM for{" "}
+                            <strong>
+                              ₹{upiDueAmount.toLocaleString("en-IN")}
+                            </strong>
+                            , or attach a screenshot if already paid:
+                          </p>
+                        )}
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          <label className="inline-flex items-center justify-center gap-2 rounded-xl bg-white border border-[#DCCAB9] px-3 py-2.5 text-xs font-semibold text-[#5B1924] cursor-pointer hover:border-[#5B1924]">
+                            <Camera className="w-4 h-4" />
+                            {uploadingPaymentShot
+                              ? "Uploading..."
+                              : paymentScreenshotUrl
+                              ? "✓ Screenshot Attached"
+                              : "Upload Payment Screenshot"}
+                            <input
+                              type="file"
+                              accept="image/*"
+                              className="hidden"
+                              onChange={(e) =>
+                                handlePaymentScreenshotUpload(
+                                  e.target.files?.[0]
+                                )
+                              }
+                            />
+                          </label>
+                          <input
+                            type="text"
+                            value={paymentUtr}
+                            onChange={(e) => setPaymentUtr(e.target.value)}
+                            placeholder="UPI Ref / UTR No. (optional)"
+                            className="rounded-xl border border-[#DFCFC1] bg-white px-3.5 py-2 text-base sm:text-xs focus:border-[#5B1924] focus:outline-none"
+                          />
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Mobile Compact Price Receipt Summary */}
+                  <div className="lg:hidden rounded-2xl bg-[#FAF6F0] border border-[#E8D9CC] p-3.5 space-y-1.5 text-xs">
+                    <div className="flex justify-between text-[#3E3033]">
+                      <span>
+                        {activePackage.name} ({activePackage.pages}p)
+                      </span>
+                      <span className="font-semibold">
+                        ₹{pricing.basePrice.toLocaleString("en-IN")}
+                      </span>
+                    </div>
+                    {extraPages > 0 && (
+                      <div className="flex justify-between text-[#5A474B]">
+                        <span>+{extraPages} Extra Pages</span>
+                        <span>+₹{pricing.extraCost.toLocaleString("en-IN")}</span>
+                      </div>
+                    )}
+                    {pricing.addonsCost > 0 && (
+                      <div className="flex justify-between text-[#5A474B]">
+                        <span>Selected Add-ons</span>
+                        <span>
+                          +₹{pricing.addonsCost.toLocaleString("en-IN")}
+                        </span>
+                      </div>
+                    )}
+                    {pricing.discountAmount > 0 && pricing.matchedCoupon && (
+                      <div className="flex justify-between text-emerald-700 font-semibold">
+                        <span>Promo ({pricing.matchedCoupon.code})</span>
+                        <span>
+                          −₹{pricing.discountAmount.toLocaleString("en-IN")}
+                        </span>
+                      </div>
+                    )}
+                    <div className="flex justify-between items-baseline pt-2 border-t border-[#E5D5C7]">
+                      <span className="font-bold text-[#1F191B]">
+                        Estimated Total
+                      </span>
+                      <span className="font-serif-editorial text-2xl font-bold text-[#5B1924]">
+                        ₹{pricing.finalTotal.toLocaleString("en-IN")}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-2.5 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => goToStep(2)}
+                      className="col-span-1 rounded-full bg-white border border-[#DECBC0] py-3.5 px-3 text-xs font-semibold text-[#1F191B] flex items-center justify-center gap-1"
+                    >
+                      <ArrowLeft className="w-3.5 h-3.5" /> Back
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => goToStep(4)}
+                      className="col-span-2 rounded-full bg-[#5B1924] py-3.5 px-4 text-xs font-semibold uppercase tracking-[0.14em] text-[#FAF3EC] hover:bg-[#44111A] transition shadow-md flex items-center justify-center gap-2"
+                    >
+                      <span>Final Step: Details</span>
+                      <ArrowRight className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* STEP 4: CONTACT DETAILS, STORY BRIEF & DIRECT INSTAGRAM DM REDIRECT */}
+              {wizardStep === 4 && (
+                <div className="space-y-3.5">
+                  <div className="flex items-center justify-between">
+                    <label className="block text-xs font-bold uppercase tracking-[0.18em] text-[#7D2938]">
+                      08 • Your Details &amp; Story Notes
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => goToStep(1)}
+                      className="text-[11px] font-semibold text-[#7D2938] underline"
+                    >
+                      Edit Cover / Tier
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <input
+                      type="text"
+                      required
+                      value={customerName}
+                      onChange={(e) => setCustomerName(e.target.value)}
+                      placeholder="Your Full Name *"
+                      className="rounded-xl border border-[#DFCFC1] bg-white px-3.5 py-2.5 text-base sm:text-sm focus:border-[#5B1924] focus:outline-none"
+                    />
+                    <input
+                      type="tel"
+                      required
+                      value={phone}
+                      onChange={(e) => setPhone(e.target.value)}
+                      placeholder="WhatsApp / Phone Number *"
+                      className="rounded-xl border border-[#DFCFC1] bg-white px-3.5 py-2.5 text-base sm:text-sm focus:border-[#5B1924] focus:outline-none"
+                    />
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                    <input
+                      type="text"
+                      value={occasion}
+                      onChange={(e) => setOccasion(e.target.value)}
+                      placeholder="Occasion (e.g. Anniversary)"
+                      className="rounded-xl border border-[#DFCFC1] bg-white px-3.5 py-2.5 text-base sm:text-sm focus:border-[#5B1924] focus:outline-none"
+                    />
+                    <input
+                      type="date"
+                      value={occasionDate}
+                      onChange={(e) => setOccasionDate(e.target.value)}
+                      className="rounded-xl border border-[#DFCFC1] bg-white px-3.5 py-2.5 text-base sm:text-sm text-[#4D3D41] focus:border-[#5B1924] focus:outline-none"
+                    />
+                    <input
+                      type="text"
+                      maxLength={6}
+                      value={pinCode}
+                      onChange={(e) =>
+                        setPinCode(
+                          e.target.value.replace(/\D/g, "").slice(0, 6)
+                        )
+                      }
+                      placeholder="Delivery PIN Code"
+                      className="rounded-xl border border-[#DFCFC1] bg-white px-3.5 py-2.5 text-base sm:text-sm focus:border-[#5B1924] focus:outline-none"
+                    />
+                  </div>
+
+                  <textarea
+                    rows={3}
+                    value={storyNotes}
+                    onChange={(e) => setStoryNotes(e.target.value)}
+                    placeholder="What you need in detail (chapters, cutout spread ideas, inside jokes, letters, Spotify song name...)"
+                    className="w-full rounded-xl border border-[#DFCFC1] bg-white px-3.5 py-2.5 text-base sm:text-sm focus:border-[#5B1924] focus:outline-none"
+                  />
+
+                  {submitError && (
+                    <p className="text-xs font-semibold text-red-600">
+                      {submitError}
+                    </p>
+                  )}
+
+                  <div className="flex flex-col sm:flex-row gap-2.5 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => goToStep(3)}
+                      className="sm:w-28 rounded-full bg-white border border-[#DECBC0] py-3.5 px-4 text-xs font-semibold text-[#1F191B] flex items-center justify-center gap-1"
+                    >
+                      <ArrowLeft className="w-3.5 h-3.5" /> Back
+                    </button>
+
+                    <button
+                      type="submit"
+                      disabled={submitting || uploadingPhotos}
+                      className="flex-1 rounded-full bg-[#5B1924] py-4 px-4 sm:px-6 text-xs sm:text-sm font-semibold uppercase tracking-[0.11em] sm:tracking-[0.15em] text-[#FAF3EC] hover:bg-[#44111A] transition shadow-lg disabled:opacity-50 flex items-center justify-center gap-2 text-center"
+                    >
+                      <span>
+                        {submitting
+                          ? "Saving & Opening DM..."
+                          : `Save & Send to Instagram DM • ₹${pricing.finalTotal.toLocaleString(
+                              "en-IN"
+                            )}`}
+                      </span>
+                      <ArrowRight className="w-4 h-4 shrink-0" />
+                    </button>
+                  </div>
+
+                  <p className="flex items-center justify-center gap-1.5 text-[11px] text-[#7A666A] text-center">
+                    <Lock className="w-3.5 h-3.5 text-[#7D2938] shrink-0" />{" "}
+                    Saves your order card &amp; photos, copies your summary, and
+                    opens <strong>@{settings.instagramHandle}</strong> DM!
                   </p>
-                )}
-
-                <button
-                  type="submit"
-                  disabled={submitting || uploadingPhotos}
-                  className="w-full rounded-full bg-[#5B1924] py-4 px-4 sm:px-6 text-xs sm:text-sm font-semibold uppercase tracking-[0.12em] sm:tracking-[0.16em] text-[#FAF3EC] hover:bg-[#44111A] transition shadow-lg disabled:opacity-50 flex items-center justify-center gap-2 text-center"
-                >
-                  <span>
-                    {submitting
-                      ? "Saving & Opening Instagram DM..."
-                      : `Save & Send to Instagram DM • ₹${pricing.finalTotal.toLocaleString(
-                          "en-IN"
-                        )}`}
-                  </span>
-                  <ArrowRight className="w-4 h-4 shrink-0" />
-                </button>
-
-                <p className="flex items-center justify-center gap-1.5 text-[11px] text-[#7A666A] text-center">
-                  <Lock className="w-3.5 h-3.5 text-[#7D2938] shrink-0" />{" "}
-                  Saves your order card &amp; photos, copies your full summary,
-                  and opens <strong>@{settings.instagramHandle}</strong> DM!
-                </p>
-              </div>
+                </div>
+              )}
             </form>
           )}
         </div>
