@@ -38,74 +38,109 @@ export async function ensureNeonSchema(): Promise<void> {
   _schemaReadyPromise = (async () => {
     const sql = getSql();
 
-    await sql`
-      CREATE TABLE IF NOT EXISTS tme_catalog_config (
-        id TEXT PRIMARY KEY,
-        payload JSONB NOT NULL,
-        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-      )
+    // Fast 1-query check: skip DDL round-trips on cold starts when tables already exist
+    const check = await sql`
+      SELECT
+        to_regclass('public.tme_catalog_config') AS c,
+        to_regclass('public.tme_customers') AS u,
+        to_regclass('public.tme_orders') AS o
     `;
+    if (check[0]?.c && check[0]?.u && check[0]?.o) {
+      return;
+    }
 
-    await sql`
-      CREATE TABLE IF NOT EXISTS tme_customers (
-        phone_digits TEXT PRIMARY KEY,
-        customer_name TEXT NOT NULL,
-        phone_raw TEXT NOT NULL,
-        email TEXT,
-        address_line1 TEXT,
-        address_line2 TEXT,
-        city TEXT,
-        state TEXT,
-        pin_code TEXT,
-        total_orders INTEGER NOT NULL DEFAULT 1,
-        last_order_id TEXT,
-        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-      )
-    `;
+    const runDdlSafe = async (fn: () => Promise<unknown>) => {
+      try {
+        await fn();
+      } catch (err: unknown) {
+        const code = (err as { code?: string })?.code;
+        // Ignore harmless concurrent Postgres CREATE TABLE/INDEX IF NOT EXISTS pg_type race
+        if (code !== "23505" && code !== "42P07") throw err;
+      }
+    };
 
-    await sql`
-      CREATE INDEX IF NOT EXISTS idx_tme_customers_email
-      ON tme_customers (LOWER(email))
-    `;
+    await runDdlSafe(
+      () => sql`
+        CREATE TABLE IF NOT EXISTS tme_catalog_config (
+          id TEXT PRIMARY KEY,
+          payload JSONB NOT NULL,
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+      `
+    );
 
-    await sql`
-      CREATE TABLE IF NOT EXISTS tme_orders (
-        id TEXT PRIMARY KEY,
-        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-        customer_name TEXT NOT NULL,
-        phone TEXT NOT NULL,
-        phone_digits TEXT NOT NULL,
-        email TEXT,
-        address_line1 TEXT,
-        address_line2 TEXT,
-        city TEXT,
-        state TEXT,
-        pin_code TEXT,
-        status TEXT NOT NULL DEFAULT 'new',
-        final_total INTEGER NOT NULL DEFAULT 0,
-        courier_name TEXT,
-        tracking_number TEXT,
-        tracking_url TEXT,
-        payload JSONB NOT NULL
-      )
-    `;
+    await runDdlSafe(
+      () => sql`
+        CREATE TABLE IF NOT EXISTS tme_customers (
+          phone_digits TEXT PRIMARY KEY,
+          customer_name TEXT NOT NULL,
+          phone_raw TEXT NOT NULL,
+          email TEXT,
+          address_line1 TEXT,
+          address_line2 TEXT,
+          city TEXT,
+          state TEXT,
+          pin_code TEXT,
+          total_orders INTEGER NOT NULL DEFAULT 1,
+          last_order_id TEXT,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+      `
+    );
 
-    await sql`
-      CREATE INDEX IF NOT EXISTS idx_tme_orders_phone_digits
-      ON tme_orders (phone_digits)
-    `;
+    await runDdlSafe(
+      () => sql`
+        CREATE INDEX IF NOT EXISTS idx_tme_customers_email
+        ON tme_customers (LOWER(email))
+      `
+    );
 
-    await sql`
-      CREATE INDEX IF NOT EXISTS idx_tme_orders_email
-      ON tme_orders (LOWER(email))
-    `;
+    await runDdlSafe(
+      () => sql`
+        CREATE TABLE IF NOT EXISTS tme_orders (
+          id TEXT PRIMARY KEY,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          customer_name TEXT NOT NULL,
+          phone TEXT NOT NULL,
+          phone_digits TEXT NOT NULL,
+          email TEXT,
+          address_line1 TEXT,
+          address_line2 TEXT,
+          city TEXT,
+          state TEXT,
+          pin_code TEXT,
+          status TEXT NOT NULL DEFAULT 'new',
+          final_total INTEGER NOT NULL DEFAULT 0,
+          courier_name TEXT,
+          tracking_number TEXT,
+          tracking_url TEXT,
+          payload JSONB NOT NULL
+        )
+      `
+    );
 
-    await sql`
-      CREATE INDEX IF NOT EXISTS idx_tme_orders_created_at
-      ON tme_orders (created_at DESC)
-    `;
+    await runDdlSafe(
+      () => sql`
+        CREATE INDEX IF NOT EXISTS idx_tme_orders_phone_digits
+        ON tme_orders (phone_digits)
+      `
+    );
+
+    await runDdlSafe(
+      () => sql`
+        CREATE INDEX IF NOT EXISTS idx_tme_orders_email
+        ON tme_orders (LOWER(email))
+      `
+    );
+
+    await runDdlSafe(
+      () => sql`
+        CREATE INDEX IF NOT EXISTS idx_tme_orders_created_at
+        ON tme_orders (created_at DESC)
+      `
+    );
   })().catch((err) => {
     _schemaReadyPromise = null;
     throw err;
