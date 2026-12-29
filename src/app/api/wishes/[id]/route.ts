@@ -1,17 +1,14 @@
 import { revalidatePath } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
 import { sendOwnerNotification } from "@/lib/notifications";
-import { readStore, writeStore } from "@/lib/store";
+import { getSingleOrder, readStore, saveSingleOrder } from "@/lib/store";
 
 export async function GET(
   _req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
   const { id } = await context.params;
-  const store = await readStore();
-  const order = store.orders.find(
-    (o) => o.id.toUpperCase() === id.toUpperCase()
-  );
+  const [order, store] = await Promise.all([getSingleOrder(id), readStore()]);
 
   if (!order) {
     return NextResponse.json({ error: "Magazine project not found" }, { status: 404 });
@@ -41,12 +38,9 @@ export async function POST(
 ) {
   const { id } = await context.params;
   const body = await req.json();
-  const store = await readStore();
-  const idx = store.orders.findIndex(
-    (o) => o.id.toUpperCase() === id.toUpperCase()
-  );
+  const [order, store] = await Promise.all([getSingleOrder(id), readStore()]);
 
-  if (idx === -1) {
+  if (!order) {
     return NextResponse.json({ error: "Magazine project not found" }, { status: 404 });
   }
 
@@ -61,7 +55,6 @@ export async function POST(
     );
   }
 
-  const order = store.orders[idx];
   const newWish = {
     id: `fw-${Date.now()}`,
     createdAt: new Date().toISOString(),
@@ -72,8 +65,7 @@ export async function POST(
   };
 
   order.friendWishes = [...(order.friendWishes || []), newWish];
-  store.orders[idx] = order;
-  await writeStore(store);
+  await saveSingleOrder(order);
   revalidatePath(`/wish/${order.id}`);
   revalidatePath(`/order/${order.id}`);
 

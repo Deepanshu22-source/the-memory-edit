@@ -266,11 +266,99 @@ export default function AdminDashboardPage() {
     }
   };
 
+  const formatCourierLabel = (order: OrderInquiry) => {
+    const addrLines = [
+      order.customerName,
+      [order.addressLine1, order.addressLine2].filter(Boolean).join(", "),
+      [order.city, order.state, order.pinCode ? `- ${order.pinCode}` : ""]
+        .filter(Boolean)
+        .join(" "),
+      `Phone: ${order.phone}${order.email ? ` | Email: ${order.email}` : ""}`,
+      `Order Ref: ${order.id} (${order.designTitle} • ${order.totalPages}P)`,
+    ].filter(Boolean);
+    return addrLines.join("\n");
+  };
+
+  const exportCourierCsv = () => {
+    if (!store) return;
+    const escapeCsv = (val: unknown) =>
+      `"${String(val ?? "").replace(/"/g, '""')}"`;
+
+    const headers = [
+      "Order ID",
+      "Created At",
+      "Customer Name",
+      "Mobile / WhatsApp",
+      "Email",
+      "Address Line 1",
+      "Address Line 2",
+      "City",
+      "State",
+      "PIN Code",
+      "Edition",
+      "Package",
+      "Pages",
+      "Amount INR",
+      "Payment Verified",
+      "Status",
+      "Courier",
+      "Tracking Number",
+    ];
+
+    const rows = store.orders.map((o) =>
+      [
+        o.id,
+        o.createdAt,
+        o.customerName,
+        o.phone,
+        o.email || "",
+        o.addressLine1 || "",
+        o.addressLine2 || "",
+        o.city || "",
+        o.state || "",
+        o.pinCode || "",
+        o.designTitle,
+        o.packageName,
+        o.totalPages,
+        o.finalTotal,
+        o.paymentVerified ? "YES" : "NO",
+        o.status,
+        o.courierName || "",
+        o.trackingNumber || "",
+      ]
+        .map(escapeCsv)
+        .join(",")
+    );
+
+    const csv = [headers.map(escapeCsv).join(","), ...rows].join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `the-memory-edit-orders-${new Date()
+      .toISOString()
+      .slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   const exportOrderBundle = (order: OrderInquiry) => {
     const lines = [
       `THE MEMORY EDIT — CLIENT PRODUCTION BRIEF (${order.id})`,
       `====================================================`,
       `Client: ${order.customerName} (${order.phone})`,
+      order.email ? `Email: ${order.email}` : "",
+      `Shipping Address: ${
+        [
+          order.addressLine1,
+          order.addressLine2,
+          order.city,
+          order.state,
+          order.pinCode,
+        ]
+          .filter(Boolean)
+          .join(", ") || "(Not entered yet)"
+      }`,
       `Occasion: ${order.occasion} ${
         order.occasionDate ? `(${order.occasionDate})` : ""
       }`,
@@ -1679,15 +1767,25 @@ export default function AdminDashboardPage() {
            ========================================================= */}
         {activeTab === "orders" && (
           <div className="space-y-5">
-            <div>
-              <h2 className="font-serif-editorial text-3xl font-semibold">
-                Orders, Client Photos, 3D Proofs &amp; Group Wishes
-              </h2>
-              <p className="text-xs text-[#665559]">
-                Download customer photos &amp; friend wishes, verify UPI
-                screenshots, upload interactive 3D draft proofs, and share
-                tracking links.
-              </p>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h2 className="font-serif-editorial text-3xl font-semibold">
+                  Orders, Delivery Addresses, 3D Proofs &amp; Wishes
+                </h2>
+                <p className="text-xs text-[#665559]">
+                  Stored in Neon PostgreSQL — copy courier shipping labels,
+                  export CSV for Shiprocket/Delhivery, and upload 3D draft
+                  proofs.
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={exportCourierCsv}
+                className="inline-flex items-center gap-1.5 rounded-full bg-[#1F191B] text-[#FAF5EF] px-4 py-2.5 text-xs font-semibold uppercase tracking-wider hover:bg-[#5B1924] transition self-start shrink-0"
+              >
+                <Download className="w-3.5 h-3.5" /> Export Courier CSV
+              </button>
             </div>
 
             {store.orders.map((order, idx) => (
@@ -1723,10 +1821,21 @@ export default function AdminDashboardPage() {
                         {order.phone.replace(/\D/g, "").slice(-4)}
                       </code>
                       )
+                      {order.email && (
+                        <>
+                          {" "}
+                          • Email:{" "}
+                          <a
+                            href={`mailto:${order.email}`}
+                            className="font-semibold text-[#5B1924] underline"
+                          >
+                            {order.email}
+                          </a>
+                        </>
+                      )}
                       {order.occasionDate
                         ? ` • Target: ${order.occasionDate}`
                         : ""}
-                      {order.pinCode ? ` • PIN: ${order.pinCode}` : ""}
                     </p>
                   </div>
 
@@ -1891,11 +2000,71 @@ export default function AdminDashboardPage() {
                           };
                           setStore({ ...store, orders: copy });
                         }}
-                        placeholder="Tracking #"
+                        placeholder="AWB / Tracking #"
                         className="w-1/2 rounded-lg border border-[#DFCFC1] bg-white px-2.5 py-1 text-[11px]"
                       />
                     </div>
+                    <div className="flex gap-1.5">
+                      <input
+                        type="url"
+                        value={order.trackingUrl || ""}
+                        onChange={(e) => {
+                          const copy = [...store.orders];
+                          copy[idx] = { ...order, trackingUrl: e.target.value };
+                          setStore({ ...store, orders: copy });
+                        }}
+                        placeholder="Tracking URL (optional)"
+                        className="flex-1 rounded-lg border border-[#DFCFC1] bg-white px-2.5 py-1 text-[11px]"
+                      />
+                      <button
+                        type="button"
+                        onClick={() =>
+                          persistStore(
+                            store,
+                            `Saved courier tracking for ${order.id}!`
+                          )
+                        }
+                        className="rounded-lg bg-[#5B1924] text-white px-2.5 py-1 text-[10px] font-bold uppercase"
+                      >
+                        Save
+                      </button>
+                    </div>
                   </div>
+                </div>
+
+                {/* Doorstep Courier Shipping Label Card */}
+                <div className="rounded-2xl bg-white border border-[#E6D7C9] p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                  <div className="space-y-0.5">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-[#7D2938] flex items-center gap-1">
+                      <Truck className="w-3.5 h-3.5" /> Doorstep Courier
+                      Delivery Address
+                    </p>
+                    <p className="font-semibold text-[#1F191B]">
+                      {[
+                        order.addressLine1,
+                        order.addressLine2,
+                        order.city,
+                        order.state,
+                        order.pinCode ? `- ${order.pinCode}` : "",
+                      ]
+                        .filter(Boolean)
+                        .join(", ") ||
+                        "Address not entered on legacy order — collect via WhatsApp/DM"}
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard
+                        .writeText(formatCourierLabel(order))
+                        .catch(() => {});
+                      showToast(`Copied shipping label for ${order.id}!`);
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-[#FAF2F4] border border-[#E5C3CA] px-3.5 py-1.5 text-xs font-semibold text-[#5B1924] hover:bg-[#F4D6DA] shrink-0 self-start sm:self-center"
+                  >
+                    <Copy className="w-3.5 h-3.5" /> Copy Shipping Label
+                  </button>
                 </div>
 
                 {/* Direct Uploaded Photos Strip */}

@@ -27,22 +27,27 @@ export async function PUT(req: NextRequest) {
     const body = await req.json();
 
     if (body.resetToDefaults === true) {
-      const fresh = await writeStore(structuredClone(DEFAULT_STORE_DATA));
+      const fresh = await writeStore(structuredClone(DEFAULT_STORE_DATA), {
+        pruneDeletedOrders: true,
+      });
       revalidatePath("/");
       return NextResponse.json({ success: true, store: fresh });
     }
 
     const current = await readStore();
-    const updated = await writeStore({
-      settings: body.settings ?? current.settings,
-      promoBanner: body.promoBanner ?? current.promoBanner,
-      designs: body.designs ?? current.designs,
-      packages: body.packages ?? current.packages,
-      addons: body.addons ?? current.addons,
-      coupons: body.coupons ?? current.coupons,
-      testimonials: body.testimonials ?? current.testimonials,
-      orders: body.orders ?? current.orders,
-    });
+    const updated = await writeStore(
+      {
+        settings: body.settings ?? current.settings,
+        promoBanner: body.promoBanner ?? current.promoBanner,
+        designs: body.designs ?? current.designs,
+        packages: body.packages ?? current.packages,
+        addons: body.addons ?? current.addons,
+        coupons: body.coupons ?? current.coupons,
+        testimonials: body.testimonials ?? current.testimonials,
+        orders: body.orders ?? current.orders,
+      },
+      { pruneDeletedOrders: Array.isArray(body.orders) }
+    );
 
     revalidatePath("/");
     return NextResponse.json({ success: true, store: updated });

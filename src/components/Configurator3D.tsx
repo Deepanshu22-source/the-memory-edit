@@ -31,6 +31,7 @@ import {
   ServiceAddon,
   ServicePackage,
 } from "@/types/store";
+import { inferIndiaAddressFromPin } from "@/lib/deliveryEstimate";
 import Magazine3DFlipbook from "./Magazine3DFlipbook";
 
 const COVER_SWATCHES = [
@@ -129,9 +130,14 @@ export default function Configurator3D({
   const [paymentScreenshotUrl, setPaymentScreenshotUrl] = useState("");
   const [uploadingPaymentShot, setUploadingPaymentShot] = useState(false);
 
-  // Customer order brief fields
+  // Customer contact & courier delivery address fields
   const [customerName, setCustomerName] = useState("");
   const [phone, setPhone] = useState("");
+  const [email, setEmail] = useState("");
+  const [addressLine1, setAddressLine1] = useState("");
+  const [addressLine2, setAddressLine2] = useState("");
+  const [city, setCity] = useState("");
+  const [stateName, setStateName] = useState("");
   const [occasion, setOccasion] = useState("");
   const [occasionDate, setOccasionDate] = useState("");
   const [pinCode, setPinCode] = useState("");
@@ -182,8 +188,21 @@ export default function Configurator3D({
   useEffect(() => {
     if (defaultPinCode && !pinCode) {
       setPinCode(defaultPinCode);
+      const inferred = inferIndiaAddressFromPin(defaultPinCode);
+      if (inferred.city && !city) setCity(inferred.city);
+      if (inferred.state && !stateName) setStateName(inferred.state);
     }
-  }, [defaultPinCode, pinCode]);
+  }, [defaultPinCode, pinCode, city, stateName]);
+
+  const handlePinCodeChange = (raw: string) => {
+    const clean = raw.replace(/\D/g, "").slice(0, 6);
+    setPinCode(clean);
+    if (clean.length >= 3) {
+      const inferred = inferIndiaAddressFromPin(clean);
+      if (inferred.city && !city) setCity(inferred.city);
+      if (inferred.state) setStateName(inferred.state);
+    }
+  };
 
   const activeDesign = useMemo(
     () => designs.find((d) => d.id === designId) || designs[0],
@@ -382,15 +401,25 @@ export default function Configurator3D({
       ? `${colorMatch.name} (${order.coverColor})`
       : order.coverColor;
 
+    const addressSummary = [
+      order.addressLine1,
+      order.addressLine2,
+      order.city,
+      order.state,
+      order.pinCode,
+    ]
+      .filter(Boolean)
+      .join(", ");
+
     const lines = [
       `Hi The Memory Edit! 🩷 Here are my custom magazine details from your website:`,
       `🔗 Order Card, Photos & Tracker: ${siteOrigin}/order/${order.id}`,
       ``,
       `📌 Order Ref: ${order.id}`,
       `👤 Name: ${order.customerName}`,
-      `📱 Phone / WhatsApp: ${order.phone}${
-        order.pinCode ? ` (PIN: ${order.pinCode})` : ""
-      }`,
+      `📱 Phone / WhatsApp: ${order.phone}`,
+      order.email ? `📧 Email: ${order.email}` : "",
+      addressSummary ? `📍 Delivery Address: ${addressSummary}` : "",
       `🎉 Occasion: ${order.occasion}${
         order.occasionDate ? ` (Target Date: ${order.occasionDate})` : ""
       }`,
@@ -454,8 +483,23 @@ export default function Configurator3D({
 
     const trimmedName = customerName.trim();
     const trimmedPhone = phone.trim();
-    if (!trimmedName || !trimmedPhone) {
-      setSubmitError("Please enter your name and WhatsApp / phone number.");
+    const trimmedEmail = email.trim().toLowerCase();
+    const trimmedAddr1 = addressLine1.trim();
+    const trimmedAddr2 = addressLine2.trim();
+    const trimmedCity = city.trim();
+    const trimmedState = stateName.trim();
+    const trimmedPin = pinCode.replace(/\D/g, "").slice(0, 6);
+
+    if (!trimmedName || !trimmedPhone || trimmedPhone.replace(/\D/g, "").length < 10) {
+      setSubmitError("Please enter your full name and a valid 10-digit mobile / WhatsApp number.");
+      return;
+    }
+    if (!trimmedEmail || !trimmedEmail.includes("@")) {
+      setSubmitError("Please enter your email ID for order updates & tracking.");
+      return;
+    }
+    if (!trimmedAddr1 || !trimmedCity || trimmedPin.length < 6) {
+      setSubmitError("Please enter your house/street delivery address, city, and 6-digit PIN code.");
       return;
     }
 
@@ -465,9 +509,14 @@ export default function Configurator3D({
       createdAt: new Date().toISOString(),
       customerName: trimmedName,
       phone: trimmedPhone,
+      email: trimmedEmail,
+      addressLine1: trimmedAddr1,
+      addressLine2: trimmedAddr2 || undefined,
+      city: trimmedCity,
+      state: trimmedState || undefined,
       occasion: occasion.trim() || activeDesign?.category || "Custom Keepsake",
       occasionDate: occasionDate || undefined,
-      pinCode: pinCode.trim() || undefined,
+      pinCode: trimmedPin,
       designId: activeDesign?.id || "custom",
       designTitle: activeDesign?.title || "Custom Edition",
       packageId: activePackage?.id || "pkg-classic",
@@ -515,6 +564,11 @@ export default function Configurator3D({
           orderId: generatedOrderId,
           customerName: trimmedName,
           phone: trimmedPhone,
+          email: trimmedEmail,
+          addressLine1: trimmedAddr1,
+          addressLine2: trimmedAddr2 || undefined,
+          city: trimmedCity,
+          state: trimmedState || undefined,
           occasion: draftOrder.occasion,
           occasionDate,
           pinCode: draftOrder.pinCode,
@@ -1558,12 +1612,12 @@ export default function Configurator3D({
                 </div>
               )}
 
-              {/* STEP 4: CONTACT DETAILS, STORY BRIEF & DIRECT INSTAGRAM DM REDIRECT */}
+              {/* STEP 4: CONTACT, EMAIL, COURIER DELIVERY ADDRESS & INSTAGRAM DM REDIRECT */}
               {wizardStep === 4 && (
                 <div className="space-y-3.5">
                   <div className="flex items-center justify-between">
                     <label className="block text-xs font-bold uppercase tracking-[0.18em] text-[#7D2938]">
-                      08 • Your Details &amp; Story Notes
+                      08 • Contact &amp; Doorstep Delivery Address
                     </label>
                     <button
                       type="button"
@@ -1574,13 +1628,14 @@ export default function Configurator3D({
                     </button>
                   </div>
 
+                  {/* Contact Info: Name, Mobile/WhatsApp, Email */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     <input
                       type="text"
                       required
                       value={customerName}
                       onChange={(e) => setCustomerName(e.target.value)}
-                      placeholder="Your Full Name *"
+                      placeholder="Full Name (for Courier Label) *"
                       className="rounded-xl border border-[#DFCFC1] bg-white px-3.5 py-2.5 text-base sm:text-sm focus:border-[#5B1924] focus:outline-none"
                     />
                     <input
@@ -1588,16 +1643,76 @@ export default function Configurator3D({
                       required
                       value={phone}
                       onChange={(e) => setPhone(e.target.value)}
-                      placeholder="WhatsApp / Phone Number *"
+                      placeholder="10-Digit Mobile / WhatsApp No. *"
                       className="rounded-xl border border-[#DFCFC1] bg-white px-3.5 py-2.5 text-base sm:text-sm focus:border-[#5B1924] focus:outline-none"
                     />
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+
+                  <input
+                    type="email"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="Email ID (for Order Receipt, 3D Proof & Tracking) *"
+                    className="w-full rounded-xl border border-[#DFCFC1] bg-white px-3.5 py-2.5 text-base sm:text-sm focus:border-[#5B1924] focus:outline-none"
+                  />
+
+                  {/* Complete Courier Shipping Address */}
+                  <div className="rounded-2xl bg-[#FAF6F0] border border-[#E8D9CB] p-3 space-y-2.5">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-[#7D2938]">
+                      Doorstep Courier Shipping Address (Kraft-Sealed Package)
+                    </p>
+                    <input
+                      type="text"
+                      required
+                      value={addressLine1}
+                      onChange={(e) => setAddressLine1(e.target.value)}
+                      placeholder="Flat / House No., Floor, Building Name *"
+                      className="w-full rounded-xl border border-[#DFCFC1] bg-white px-3.5 py-2.5 text-base sm:text-sm focus:border-[#5B1924] focus:outline-none"
+                    />
+                    <input
+                      type="text"
+                      value={addressLine2}
+                      onChange={(e) => setAddressLine2(e.target.value)}
+                      placeholder="Street, Area, Colony, Landmark (optional)"
+                      className="w-full rounded-xl border border-[#DFCFC1] bg-white px-3.5 py-2.5 text-base sm:text-sm focus:border-[#5B1924] focus:outline-none"
+                    />
+                    <div className="grid grid-cols-3 gap-2">
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        required
+                        maxLength={6}
+                        value={pinCode}
+                        onChange={(e) => handlePinCodeChange(e.target.value)}
+                        placeholder="6-Digit PIN *"
+                        className="rounded-xl border border-[#DFCFC1] bg-white px-3 py-2.5 text-base sm:text-sm font-semibold focus:border-[#5B1924] focus:outline-none"
+                      />
+                      <input
+                        type="text"
+                        required
+                        value={city}
+                        onChange={(e) => setCity(e.target.value)}
+                        placeholder="City *"
+                        className="rounded-xl border border-[#DFCFC1] bg-white px-3 py-2.5 text-base sm:text-sm focus:border-[#5B1924] focus:outline-none"
+                      />
+                      <input
+                        type="text"
+                        value={stateName}
+                        onChange={(e) => setStateName(e.target.value)}
+                        placeholder="State"
+                        className="rounded-xl border border-[#DFCFC1] bg-white px-3 py-2.5 text-base sm:text-sm focus:border-[#5B1924] focus:outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Occasion & Custom Story Brief */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     <input
                       type="text"
                       value={occasion}
                       onChange={(e) => setOccasion(e.target.value)}
-                      placeholder="Occasion (e.g. Anniversary)"
+                      placeholder="Occasion (e.g. 25th Anniversary)"
                       className="rounded-xl border border-[#DFCFC1] bg-white px-3.5 py-2.5 text-base sm:text-sm focus:border-[#5B1924] focus:outline-none"
                     />
                     <input
@@ -1606,25 +1721,13 @@ export default function Configurator3D({
                       onChange={(e) => setOccasionDate(e.target.value)}
                       className="rounded-xl border border-[#DFCFC1] bg-white px-3.5 py-2.5 text-base sm:text-sm text-[#4D3D41] focus:border-[#5B1924] focus:outline-none"
                     />
-                    <input
-                      type="text"
-                      maxLength={6}
-                      value={pinCode}
-                      onChange={(e) =>
-                        setPinCode(
-                          e.target.value.replace(/\D/g, "").slice(0, 6)
-                        )
-                      }
-                      placeholder="Delivery PIN Code"
-                      className="rounded-xl border border-[#DFCFC1] bg-white px-3.5 py-2.5 text-base sm:text-sm focus:border-[#5B1924] focus:outline-none"
-                    />
                   </div>
 
                   <textarea
-                    rows={3}
+                    rows={2}
                     value={storyNotes}
                     onChange={(e) => setStoryNotes(e.target.value)}
-                    placeholder="What you need in detail (chapters, cutout spread ideas, inside jokes, letters, Spotify song name...)"
+                    placeholder="Story notes (chapters, cutout spread ideas, inside jokes, letters, Spotify song name...)"
                     className="w-full rounded-xl border border-[#DFCFC1] bg-white px-3.5 py-2.5 text-base sm:text-sm focus:border-[#5B1924] focus:outline-none"
                   />
 

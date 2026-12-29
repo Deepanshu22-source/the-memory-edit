@@ -4,7 +4,7 @@ import {
   buildNewOrderAlertLines,
   sendOwnerNotification,
 } from "@/lib/notifications";
-import { readStore, writeStore } from "@/lib/store";
+import { readStore, saveSingleOrder } from "@/lib/store";
 import { CustomerUploadedPhoto, OrderInquiry } from "@/types/store";
 
 export async function POST(req: NextRequest) {
@@ -14,9 +14,22 @@ export async function POST(req: NextRequest) {
 
     const customerName = String(body.customerName || "").trim();
     const phone = String(body.phone || "").trim();
+    const email = body.email ? String(body.email).trim().toLowerCase() : undefined;
+    const addressLine1 = body.addressLine1
+      ? String(body.addressLine1).trim()
+      : undefined;
+    const addressLine2 = body.addressLine2
+      ? String(body.addressLine2).trim()
+      : undefined;
+    const city = body.city ? String(body.city).trim() : undefined;
+    const state = body.state ? String(body.state).trim() : undefined;
+    const pinCode = body.pinCode
+      ? String(body.pinCode).replace(/\D/g, "").slice(0, 6)
+      : undefined;
+
     if (!customerName || !phone) {
       return NextResponse.json(
-        { error: "Please enter your name and WhatsApp / phone number." },
+        { error: "Please enter your full name and mobile / WhatsApp number." },
         { status: 400 }
       );
     }
@@ -105,10 +118,14 @@ export async function POST(req: NextRequest) {
       createdAt: new Date().toISOString(),
       customerName,
       phone,
-      email: body.email ? String(body.email).trim() : undefined,
+      email,
+      addressLine1,
+      addressLine2,
+      city,
+      state,
+      pinCode,
       occasion: String(body.occasion || design?.category || "Custom Keepsake"),
       occasionDate: body.occasionDate ? String(body.occasionDate) : undefined,
-      pinCode: body.pinCode ? String(body.pinCode).trim() : undefined,
       designId: design?.id || "custom",
       designTitle: design?.title || "Custom Edition",
       packageId: pkg?.id || "pkg-classic",
@@ -148,11 +165,8 @@ export async function POST(req: NextRequest) {
       friendWishes: [],
     };
 
-    store.orders = [
-      newOrder,
-      ...store.orders.filter((existing) => existing.id !== newOrder.id),
-    ];
-    await writeStore(store);
+    // Atomic SQL insert/upsert into Neon PostgreSQL (tme_orders + tme_customers)
+    await saveSingleOrder(newOrder);
     revalidatePath("/");
     revalidatePath(`/order/${newOrder.id}`);
 
@@ -168,7 +182,7 @@ export async function POST(req: NextRequest) {
   } catch (err) {
     console.error("Failed to create order inquiry:", err);
     return NextResponse.json(
-      { error: "Unable to save your inquiry right now." },
+      { error: "Unable to save your order right now." },
       { status: 500 }
     );
   }

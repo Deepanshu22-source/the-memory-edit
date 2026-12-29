@@ -70,9 +70,22 @@ export function buildNewOrderAlertLines(
     process.env.NEXT_PUBLIC_SITE_URL ||
     "https://the-memory-edit.vercel.app";
 
+  const shippingParts = [
+    order.addressLine1,
+    order.addressLine2,
+    order.city,
+    order.state,
+    order.pinCode,
+  ].filter(Boolean);
+
   return [
     `📌 *Order:* ${order.id}`,
-    `👤 *Client:* ${order.customerName} (${order.phone})`,
+    `👤 *Client:* ${order.customerName} (${order.phone})${
+      order.email ? ` • ${order.email}` : ""
+    }`,
+    shippingParts.length > 0
+      ? `📍 *Ship To:* ${shippingParts.join(", ")}`
+      : "",
     `🎉 *Occasion:* ${order.occasion}${order.occasionDate ? ` (${order.occasionDate})` : ""}`,
     `📖 *Edition:* ${order.designTitle} — ${order.packageName} (${order.totalPages}P)`,
     `💰 *Quote:* ₹${order.finalTotal.toLocaleString("en-IN")}${
@@ -83,5 +96,5 @@ export function buildNewOrderAlertLines(
     `📸 *Uploaded Photos:* ${order.uploadedPhotos?.length || 0} files`,
     `🔒 *Privacy:* ${order.keepPrivate ? "Private Vault" : "Standard"}`,
     `📄 *Order Card:* ${baseUrl}/order/${order.id}`,
-  ];
+  ].filter(Boolean);
 }

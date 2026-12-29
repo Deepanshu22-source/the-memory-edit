@@ -2,7 +2,7 @@ import { revalidatePath } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
 import { isAdminAuthenticated } from "@/lib/adminAuth";
 import { sendOwnerNotification } from "@/lib/notifications";
-import { readStore, writeStore } from "@/lib/store";
+import { getSingleOrder, readStore, saveSingleOrder } from "@/lib/store";
 import { CustomerUploadedPhoto, OrderInquiry } from "@/types/store";
 
 function checkOrderPin(order: OrderInquiry, pin?: string | null): boolean {
@@ -19,6 +19,12 @@ function toPublicSummary(order: OrderInquiry, unlocked: boolean) {
     createdAt: order.createdAt,
     customerFirstName: firstName,
     customerName: unlocked ? order.customerName : firstName,
+    email: unlocked ? order.email : undefined,
+    addressLine1: unlocked ? order.addressLine1 : undefined,
+    addressLine2: unlocked ? order.addressLine2 : undefined,
+    city: order.city,
+    state: order.state,
+    pinCode: order.pinCode,
     occasion: order.occasion,
     occasionDate: order.occasionDate,
     designTitle: order.designTitle,
@@ -58,10 +64,7 @@ export async function GET(
   context: { params: Promise<{ id: string }> }
 ) {
   const { id } = await context.params;
-  const store = await readStore();
-  const order = store.orders.find(
-    (o) => o.id.toUpperCase() === id.toUpperCase()
-  );
+  const [order, store] = await Promise.all([getSingleOrder(id), readStore()]);
 
   if (!order) {
     return NextResponse.json({ error: "Order not found" }, { status: 404 });
@@ -93,16 +96,12 @@ export async function POST(
 ) {
   const { id } = await context.params;
   const body = await req.json();
-  const store = await readStore();
-  const idx = store.orders.findIndex(
-    (o) => o.id.toUpperCase() === id.toUpperCase()
-  );
+  const [order, store] = await Promise.all([getSingleOrder(id), readStore()]);
 
-  if (idx === -1) {
+  if (!order) {
     return NextResponse.json({ error: "Order not found" }, { status: 404 });
   }
 
-  const order = store.orders[idx];
   const adminAuthed = await isAdminAuthenticated();
   const pin = String(body.pin || "");
   if (!adminAuthed && !checkOrderPin(order, pin)) {
@@ -219,8 +218,7 @@ export async function POST(
     return NextResponse.json({ error: "Unknown action" }, { status: 400 });
   }
 
-  store.orders[idx] = order;
-  await writeStore(store);
+  await saveSingleOrder(order);
   revalidatePath(`/order/${order.id}`);
 
   return NextResponse.json({

@@ -99,3 +99,58 @@ export function computeDeliveryEstimate(
     )}`,
   };
 }
+
+export function inferIndiaAddressFromPin(pin: string): {
+  city?: string;
+  state?: string;
+} {
+  const clean = (pin || "").replace(/\D/g, "");
+  if (clean.length < 2) return {};
+  const p2 = Number(clean.slice(0, 2));
+  const p3 = clean.length >= 3 ? Number(clean.slice(0, 3)) : 0;
+
+  let city: string | undefined;
+  if (p2 === 11) city = "New Delhi";
+  else if (p3 === 122) city = "Gurugram";
+  else if (p3 === 201) city = "Noida / Ghaziabad";
+  else if (p3 === 160) city = "Chandigarh";
+  else if (p3 === 226) city = "Lucknow";
+  else if (p3 === 302) city = "Jaipur";
+  else if (p3 === 380) city = "Ahmedabad";
+  else if (p3 === 400) city = "Mumbai";
+  else if (p3 === 411) city = "Pune";
+  else if (p3 === 452) city = "Indore";
+  else if (p3 === 500) city = "Hyderabad";
+  else if (p3 === 560) city = "Bengaluru";
+  else if (p3 === 600) city = "Chennai";
+  else if (p3 === 682) city = "Kochi";
+  else if (p3 === 700) city = "Kolkata";
+  else if (p3 === 800) city = "Patna";
+
+  let state: string | undefined;
+  if (p2 === 11) state = "Delhi";
+  else if (p2 >= 12 && p2 <= 13) state = "Haryana";
+  else if (p2 >= 14 && p2 <= 16) state = "Punjab";
+  else if (p2 === 17) state = "Himachal Pradesh";
+  else if (p2 >= 18 && p2 <= 19) state = "Jammu & Kashmir";
+  else if (p2 >= 20 && p2 <= 28)
+    state = p3 === 248 || p3 === 249 || p3 === 263 ? "Uttarakhand" : "Uttar Pradesh";
+  else if (p2 >= 30 && p2 <= 34) state = "Rajasthan";
+  else if (p2 >= 36 && p2 <= 39) state = "Gujarat";
+  else if (p2 >= 40 && p2 <= 44) state = p3 === 403 ? "Goa" : "Maharashtra";
+  else if (p2 >= 45 && p2 <= 48) state = "Madhya Pradesh";
+  else if (p2 === 49) state = "Chhattisgarh";
+  else if (p2 === 50) state = "Telangana";
+  else if (p2 >= 51 && p2 <= 53) state = "Andhra Pradesh";
+  else if (p2 >= 56 && p2 <= 59) state = "Karnataka";
+  else if (p2 >= 60 && p2 <= 64) state = "Tamil Nadu";
+  else if (p2 >= 67 && p2 <= 69) state = "Kerala";
+  else if (p2 >= 70 && p2 <= 74) state = "West Bengal";
+  else if (p2 >= 75 && p2 <= 77) state = "Odisha";
+  else if (p2 === 78) state = "Assam";
+  else if (p2 === 79) state = "North East";
+  else if (p2 >= 80 && p2 <= 85)
+    state = p2 >= 81 && p2 <= 83 ? "Jharkhand" : "Bihar";
+
+  return { city, state };
+}

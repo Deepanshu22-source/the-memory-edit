@@ -2,9 +2,17 @@ import crypto from "crypto";
 import fs from "fs/promises";
 import path from "path";
 import { del, list, put } from "@vercel/blob";
-import { createClient } from "@supabase/supabase-js";
 import { DEFAULT_STORE_DATA } from "@/lib/defaultData";
-import { StoreData } from "@/types/store";
+import {
+  ensureNeonSchema,
+  findOrdersByMobileOrEmail,
+  getOrderFromNeonById,
+  getSql,
+  hasNeonDatabase,
+  normalizePhoneDigits,
+  upsertOrderToNeon,
+} from "@/lib/db";
+import { OrderInquiry, StoreData } from "@/types/store";
 
 const LOCAL_DATA_DIR = path.join(process.cwd(), "data");
 const LOCAL_STORE_FILE = path.join(LOCAL_DATA_DIR, "store.json");
@@ -25,17 +33,7 @@ function hasVercelBlob(): boolean {
   return Boolean(process.env.BLOB_READ_WRITE_TOKEN);
 }
 
-function getSupabaseAdmin() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!url || !serviceKey) return null;
-  return createClient(url, serviceKey, {
-    auth: { persistSession: false },
-  });
-}
-
 function mergeWithDefaults(partial: Partial<StoreData>): StoreData {
-  // Backfill seoSlug on existing cloud designs if missing
   const mergedDesigns = (
     Array.isArray(partial.designs)
       ? partial.designs
@@ -77,7 +75,10 @@ function mergeWithDefaults(partial: Partial<StoreData>): StoreData {
       ? partial.orders
       : DEFAULT_STORE_DATA.orders
     ).map((ord) => {
-      if (ord.id === "TME-1001" && (!ord.proofPages || ord.proofPages.length === 0)) {
+      if (
+        ord.id === "TME-1001" &&
+        (!ord.proofPages || ord.proofPages.length === 0)
+      ) {
         const demoOrder = DEFAULT_STORE_DATA.orders[0];
         return {
           ...demoOrder,
@@ -98,78 +99,129 @@ function mergeWithDefaults(partial: Partial<StoreData>): StoreData {
   };
 }
 
-export async function readStore(): Promise<StoreData> {
-  // 1. Primary Cloud Persistence: Vercel Blob (zero-staleness versioned blobs)
+async function readLegacyBlobOrLocalStore(): Promise<StoreData> {
   if (hasVercelBlob()) {
     try {
       const prefix = getBlobStatePrefix();
       const { blobs } = await list({ prefix, limit: 20 });
       if (blobs.length > 0) {
-        // Sort newest first by pathname timestamp / uploadedAt
         const sorted = [...blobs].sort((a, b) =>
           b.pathname.localeCompare(a.pathname)
         );
-        const latest = sorted[0];
-        const res = await fetch(latest.url, { cache: "no-store" });
+        const res = await fetch(sorted[0].url, { cache: "no-store" });
         if (res.ok) {
           const parsed = (await res.json()) as Partial<StoreData>;
           return mergeWithDefaults(parsed);
         }
-      } else {
-        // Seed initial default state into Vercel Blob
-        await writeStore(DEFAULT_STORE_DATA);
-        return structuredClone(DEFAULT_STORE_DATA);
       }
     } catch (err) {
-      console.error("Vercel Blob read fallback:", err);
+      console.error("Blob legacy read fallback:", err);
     }
   }
 
-  // 2. Optional Cloud Persistence: Supabase PostgreSQL
-  const supabase = getSupabaseAdmin();
-  if (supabase) {
-    try {
-      const { data, error } = await supabase
-        .from("tme_store_state")
-        .select("payload")
-        .eq("id", "primary")
-        .maybeSingle();
-
-      if (!error && data?.payload) {
-        return mergeWithDefaults(data.payload as Partial<StoreData>);
-      }
-      if (!error && !data) {
-        await supabase.from("tme_store_state").upsert({
-          id: "primary",
-          payload: DEFAULT_STORE_DATA,
-          updated_at: new Date().toISOString(),
-        });
-        return structuredClone(DEFAULT_STORE_DATA);
-      }
-    } catch {
-      // Fallback to file storage
-    }
-  }
-
-  // 3. Local Dev JSON Persistence
   for (const candidate of [LOCAL_STORE_FILE, TMP_STORE_FILE]) {
     try {
-      const raw = await fs.readFile(/*turbopackIgnore: true*/ candidate, "utf-8");
+      const raw = await fs.readFile(
+        /*turbopackIgnore: true*/ candidate,
+        "utf-8"
+      );
       const parsed = JSON.parse(raw) as Partial<StoreData>;
       return mergeWithDefaults(parsed);
     } catch {
-      // File doesn't exist yet
+      // Ignore missing local file
     }
   }
 
-  await writeStore(DEFAULT_STORE_DATA);
   return structuredClone(DEFAULT_STORE_DATA);
 }
 
-export async function writeStore(nextData: StoreData): Promise<StoreData> {
+export async function readStore(): Promise<StoreData> {
+  // 1. Primary Cloud Relational Database: Neon PostgreSQL
+  if (hasNeonDatabase()) {
+    try {
+      await ensureNeonSchema();
+      const sql = getSql();
+
+      const configRows = await sql`
+        SELECT payload FROM tme_catalog_config WHERE id = 'primary' LIMIT 1
+      `;
+
+      if (!configRows || configRows.length === 0) {
+        // First boot on Neon: auto-migrate existing Blob/local data seamlessly
+        const seed = await readLegacyBlobOrLocalStore();
+        await writeStore(seed);
+        return seed;
+      }
+
+      const catalogPayload = configRows[0].payload as Omit<StoreData, "orders">;
+      const orderRows = await sql`
+        SELECT payload FROM tme_orders ORDER BY created_at DESC
+      `;
+      const orders = orderRows.map((r) => r.payload as OrderInquiry);
+
+      return mergeWithDefaults({
+        ...catalogPayload,
+        orders,
+      });
+    } catch (err) {
+      console.error("Neon PostgreSQL read fallback:", err);
+    }
+  }
+
+  // 2. Fallback Cloud/Local Persistence
+  return readLegacyBlobOrLocalStore();
+}
+
+export async function writeStore(
+  nextData: StoreData,
+  options?: { pruneDeletedOrders?: boolean }
+): Promise<StoreData> {
   const normalized = mergeWithDefaults(nextData);
 
-  // 1. Primary Cloud Persistence: Vercel Blob
+  // 1. Primary Cloud Relational Database: Neon PostgreSQL
+  if (hasNeonDatabase()) {
+    try {
+      await ensureNeonSchema();
+      const sql = getSql();
+
+      const catalogOnly: Omit<StoreData, "orders"> = {
+        settings: normalized.settings,
+        promoBanner: normalized.promoBanner,
+        designs: normalized.designs,
+        packages: normalized.packages,
+        addons: normalized.addons,
+        coupons: normalized.coupons,
+        testimonials: normalized.testimonials,
+      };
+      const catalogJson = JSON.stringify(catalogOnly);
+
+      await sql`
+        INSERT INTO tme_catalog_config (id, payload, updated_at)
+        VALUES ('primary', ${catalogJson}::jsonb, NOW())
+        ON CONFLICT (id) DO UPDATE SET
+          payload = EXCLUDED.payload,
+          updated_at = NOW()
+      `;
+
+      for (const ord of normalized.orders) {
+        await upsertOrderToNeon(ord);
+      }
+
+      if (options?.pruneDeletedOrders && normalized.orders.length > 0) {
+        const keepIds = normalized.orders.map((o) => o.id);
+        await sql`
+          DELETE FROM tme_orders
+          WHERE NOT (id = ANY(${keepIds}))
+        `;
+      }
+
+      return normalized;
+    } catch (err) {
+      console.error("Neon PostgreSQL write fallback:", err);
+    }
+  }
+
+  // 2. Fallback Cloud Persistence: Vercel Blob
   if (hasVercelBlob()) {
     try {
       const prefix = getBlobStatePrefix();
@@ -183,15 +235,13 @@ export async function writeStore(nextData: StoreData): Promise<StoreData> {
         cacheControlMaxAge: 0,
       });
 
-      // Prune older snapshots so only the latest 2 remain
       try {
         const { blobs } = await list({ prefix, limit: 25 });
         const sorted = [...blobs].sort((a, b) =>
           b.pathname.localeCompare(a.pathname)
         );
         if (sorted.length > 2) {
-          const staleUrls = sorted.slice(2).map((b) => b.url);
-          await del(staleUrls);
+          await del(sorted.slice(2).map((b) => b.url));
         }
       } catch {
         // Non-blocking cleanup
@@ -203,24 +253,11 @@ export async function writeStore(nextData: StoreData): Promise<StoreData> {
     }
   }
 
-  // 2. Optional Supabase Persistence
-  const supabase = getSupabaseAdmin();
-  if (supabase) {
-    try {
-      const { error } = await supabase.from("tme_store_state").upsert({
-        id: "primary",
-        payload: normalized,
-        updated_at: new Date().toISOString(),
-      });
-      if (!error) return normalized;
-    } catch {
-      // Fallback to local JSON store
-    }
-  }
-
   // 3. Local Dev JSON Persistence
   try {
-    await fs.mkdir(/*turbopackIgnore: true*/ LOCAL_DATA_DIR, { recursive: true });
+    await fs.mkdir(/*turbopackIgnore: true*/ LOCAL_DATA_DIR, {
+      recursive: true,
+    });
     await fs.writeFile(
       /*turbopackIgnore: true*/ LOCAL_STORE_FILE,
       JSON.stringify(normalized, null, 2),
@@ -235,4 +272,62 @@ export async function writeStore(nextData: StoreData): Promise<StoreData> {
   }
 
   return normalized;
+}
+
+/**
+ * Atomically saves or updates a single customer order + customer profile row
+ * in Neon PostgreSQL without touching unrelated concurrent orders.
+ */
+export async function saveSingleOrder(order: OrderInquiry): Promise<void> {
+  if (hasNeonDatabase()) {
+    await upsertOrderToNeon(order);
+    return;
+  }
+
+  const store = await readStore();
+  store.orders = [order, ...store.orders.filter((o) => o.id !== order.id)];
+  await writeStore(store);
+}
+
+/**
+ * Fetches a single order by ID directly via indexed SQL query on Neon.
+ */
+export async function getSingleOrder(
+  orderId: string
+): Promise<OrderInquiry | null> {
+  if (hasNeonDatabase()) {
+    const found = await getOrderFromNeonById(orderId);
+    if (found) return found;
+  }
+
+  const store = await readStore();
+  return (
+    store.orders.find((o) => o.id.toUpperCase() === orderId.toUpperCase()) ||
+    null
+  );
+}
+
+/**
+ * Looks up orders across devices by 10-digit Mobile Number or Email ID.
+ */
+export async function lookupOrdersByContact(
+  contactInput: string
+): Promise<OrderInquiry[]> {
+  if (hasNeonDatabase()) {
+    return findOrdersByMobileOrEmail(contactInput);
+  }
+
+  const store = await readStore();
+  const trimmed = contactInput.trim();
+  if (!trimmed) return [];
+  if (trimmed.includes("@")) {
+    return store.orders.filter(
+      (o) => o.email?.toLowerCase() === trimmed.toLowerCase()
+    );
+  }
+  const targetDigits = normalizePhoneDigits(trimmed);
+  if (targetDigits.length < 10) return [];
+  return store.orders.filter(
+    (o) => normalizePhoneDigits(o.phone).slice(-10) === targetDigits.slice(-10)
+  );
 }

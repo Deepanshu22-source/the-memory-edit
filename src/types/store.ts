@@ -135,6 +135,10 @@ export interface OrderInquiry {
   customerName: string;
   phone: string;
   email?: string;
+  addressLine1?: string;
+  addressLine2?: string;
+  city?: string;
+  state?: string;
   occasion: string;
   occasionDate?: string;
   pinCode?: string;
