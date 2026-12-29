@@ -76,6 +76,8 @@ interface Configurator3DProps {
   selectedDesignId?: string;
   selectedPackageId?: string;
   externalCoupon?: string;
+  defaultPinCode?: string;
+  onOrderCreated?: (order: OrderInquiry, coverImage?: string) => void;
 }
 
 export default function Configurator3D({
@@ -87,6 +89,8 @@ export default function Configurator3D({
   selectedDesignId,
   selectedPackageId,
   externalCoupon,
+  defaultPinCode,
+  onOrderCreated,
 }: Configurator3DProps) {
   const [designId, setDesignId] = useState(
     selectedDesignId || designs[0]?.id || ""
@@ -168,8 +172,18 @@ export default function Configurator3D({
       setCouponInput(externalCoupon);
       setAppliedCouponCode(externalCoupon.toUpperCase());
       setCouponFeedback(`Promo code ${externalCoupon.toUpperCase()} applied!`);
+    } else if (externalCoupon === "") {
+      setCouponInput("");
+      setAppliedCouponCode("");
+      setCouponFeedback(null);
     }
   }, [externalCoupon]);
+
+  useEffect(() => {
+    if (defaultPinCode && !pinCode) {
+      setPinCode(defaultPinCode);
+    }
+  }, [defaultPinCode, pinCode]);
 
   const activeDesign = useMemo(
     () => designs.find((d) => d.id === designId) || designs[0],
@@ -528,6 +542,7 @@ export default function Configurator3D({
       const finalDmMessage = formatShareMessage(savedOrder);
       copyTextSynchronously(finalDmMessage);
 
+      onOrderCreated?.(savedOrder, activeDesign?.coverImage);
       setConfirmedOrder(savedOrder);
       setRedirectingToIg(true);
 
@@ -536,6 +551,7 @@ export default function Configurator3D({
         window.location.href = igDmUrl;
       }, 1300);
     } catch {
+      onOrderCreated?.(draftOrder, activeDesign?.coverImage);
       setConfirmedOrder(draftOrder);
       setRedirectingToIg(true);
       const igDmUrl = getInstagramDmUrl(draftOrder, detailedMessage);
