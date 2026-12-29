@@ -194,6 +194,8 @@ export interface BrandSettings {
   subTagline: string;
   instagramHandle: string;
   whatsappNumber: string;
+  supportEmail?: string;
+  businessAddress?: string;
   extraSpreadPrice: number;
   shippingCharge?: number;
   freeShippingBulkQty?: number;

@@ -1856,6 +1856,34 @@ export default function Configurator3D({
                     Saves your order card &amp; photos, copies your summary, and
                     opens <strong>@{settings.instagramHandle}</strong> DM!
                   </p>
+
+                  <p className="text-[10.5px] text-[#8B787C] text-center">
+                    By placing an order, you agree to our{" "}
+                    <Link
+                      href="/terms"
+                      target="_blank"
+                      className="underline hover:text-[#5B1924]"
+                    >
+                      Terms
+                    </Link>
+                    ,{" "}
+                    <Link
+                      href="/privacy"
+                      target="_blank"
+                      className="underline hover:text-[#5B1924]"
+                    >
+                      Privacy Policy
+                    </Link>{" "}
+                    &amp;{" "}
+                    <Link
+                      href="/refund-policy"
+                      target="_blank"
+                      className="underline hover:text-[#5B1924]"
+                    >
+                      Refund &amp; Cancellation Policy
+                    </Link>
+                    .
+                  </p>
                 </div>
               )}
             </form>

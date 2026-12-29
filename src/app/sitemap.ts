@@ -16,6 +16,19 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.85,
     }));
 
+  const policyPages: MetadataRoute.Sitemap = [
+    "/terms",
+    "/privacy",
+    "/refund-policy",
+    "/shipping-policy",
+    "/contact",
+  ].map((path) => ({
+    url: `${baseUrl}${path}`,
+    lastModified: new Date(),
+    changeFrequency: "monthly",
+    priority: 0.6,
+  }));
+
   return [
     {
       url: baseUrl,
@@ -24,5 +37,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 1,
     },
     ...editionEntries,
+    ...policyPages,
   ];
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   BookOpen,
@@ -1005,33 +1006,74 @@ export default function StorefrontClient({
               {/* 6. VERIFIED BUYER REVIEWS STRIP */}
               <ReviewsSection testimonials={testimonials} designs={designs} />
 
-              {/* 7. COMPACT APP TRUST & PRIVACY ASSURANCE FOOTER BAR */}
-              <div className="rounded-2xl bg-white/95 border border-[#E7D7C9] p-4 flex flex-col sm:flex-row items-center justify-between gap-3 text-center sm:text-left">
-                <div className="flex items-center gap-2.5">
-                  <span className="h-9 w-9 rounded-full bg-[#FAF1F2] text-[#5B1924] flex items-center justify-center shrink-0">
-                    <ShieldCheck className="w-5 h-5" />
-                  </span>
-                  <div>
-                    <p className="text-xs font-bold text-[#1F191B] flex items-center justify-center sm:justify-start gap-1">
-                      <Lock className="w-3 h-3 text-[#7D2938]" /> 100% Private
-                      Vault Guarantee
-                    </p>
-                    <p className="text-[11px] text-[#665559]">
-                      “Your memories are yours to share, not ours 🤍” — enable
-                      Private Vault at checkout for zero social media posting.
-                    </p>
+              {/* 7. COMPACT APP TRUST, PRIVACY & LEGAL POLICIES FOOTER BAR */}
+              <footer className="rounded-2xl bg-white/95 border border-[#E7D7C9] p-4 space-y-3.5">
+                <div className="flex flex-col sm:flex-row items-center justify-between gap-3 text-center sm:text-left">
+                  <div className="flex items-center gap-2.5">
+                    <span className="h-9 w-9 rounded-full bg-[#FAF1F2] text-[#5B1924] flex items-center justify-center shrink-0">
+                      <ShieldCheck className="w-5 h-5" />
+                    </span>
+                    <div>
+                      <p className="text-xs font-bold text-[#1F191B] flex items-center justify-center sm:justify-start gap-1">
+                        <Lock className="w-3 h-3 text-[#7D2938]" /> 100% Private
+                        Vault Guarantee
+                      </p>
+                      <p className="text-[11px] text-[#665559]">
+                        “Your memories are yours to share, not ours 🤍” — enable
+                        Private Vault at checkout for zero social media posting.
+                      </p>
+                    </div>
                   </div>
+
+                  <a
+                    href={`https://www.instagram.com/${settings.instagramHandle}/`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="shrink-0 rounded-full bg-[#FAF1F2] border border-[#E5C2C9] px-4 py-1.5 text-xs font-bold text-[#5B1924] hover:bg-[#F4D6DA] transition"
+                  >
+                    @{settings.instagramHandle}
+                  </a>
                 </div>
 
-                <a
-                  href={`https://www.instagram.com/${settings.instagramHandle}/`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="shrink-0 rounded-full bg-[#FAF1F2] border border-[#E5C2C9] px-4 py-1.5 text-xs font-bold text-[#5B1924] hover:bg-[#F4D6DA] transition"
-                >
-                  @{settings.instagramHandle}
-                </a>
-              </div>
+                {/* Clean Policy & Support Links Row (Required for Cashfree / Payment Gateway KYC) */}
+                <div className="pt-3 border-t border-[#EFE3D7] flex flex-wrap items-center justify-center sm:justify-between gap-x-4 gap-y-1.5 text-[11px] font-semibold text-[#5E4D51]">
+                  <div className="flex flex-wrap items-center justify-center gap-x-3.5 gap-y-1">
+                    <Link
+                      href="/terms"
+                      className="hover:text-[#5B1924] hover:underline"
+                    >
+                      Terms &amp; Conditions
+                    </Link>
+                    <Link
+                      href="/privacy"
+                      className="hover:text-[#5B1924] hover:underline"
+                    >
+                      Privacy Policy
+                    </Link>
+                    <Link
+                      href="/refund-policy"
+                      className="hover:text-[#5B1924] hover:underline"
+                    >
+                      Refund &amp; Cancellation
+                    </Link>
+                    <Link
+                      href="/shipping-policy"
+                      className="hover:text-[#5B1924] hover:underline"
+                    >
+                      Shipping &amp; Delivery
+                    </Link>
+                    <Link
+                      href="/contact"
+                      className="hover:text-[#5B1924] hover:underline"
+                    >
+                      Contact Us
+                    </Link>
+                  </div>
+                  <span className="text-[10px] text-[#8B787C]">
+                    © {new Date().getFullYear()} {settings.brandName}
+                  </span>
+                </div>
+              </footer>
             </main>
           )}
         </>

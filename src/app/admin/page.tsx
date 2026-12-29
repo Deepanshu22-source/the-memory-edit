@@ -2128,22 +2128,65 @@ export default function AdminDashboardPage() {
                     </div>
                   </div>
 
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-semibold mb-1">
+                        WhatsApp Business Number (optional, e.g. 919876543210)
+                      </label>
+                      <input
+                        type="text"
+                        value={store.settings.whatsappNumber}
+                        onChange={(e) =>
+                          updateDraftStore({
+                            ...store,
+                            settings: {
+                              ...store.settings,
+                              whatsappNumber: e.target.value,
+                            },
+                          })
+                        }
+                        className="w-full rounded-xl border border-[#DFCFC1] px-3 py-2 text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold mb-1">
+                        Support Email (shown on Policy &amp; Contact pages)
+                      </label>
+                      <input
+                        type="email"
+                        value={store.settings.supportEmail || ""}
+                        onChange={(e) =>
+                          updateDraftStore({
+                            ...store,
+                            settings: {
+                              ...store.settings,
+                              supportEmail: e.target.value,
+                            },
+                          })
+                        }
+                        placeholder="thememoryedit.in@gmail.com"
+                        className="w-full rounded-xl border border-[#DFCFC1] px-3 py-2 text-sm"
+                      />
+                    </div>
+                  </div>
+
                   <div>
                     <label className="block text-xs font-semibold mb-1">
-                      WhatsApp Business Number (optional, e.g. 919876543210)
+                      Studio / Dispatch Location (shown on Contact Us page)
                     </label>
                     <input
                       type="text"
-                      value={store.settings.whatsappNumber}
+                      value={store.settings.businessAddress || ""}
                       onChange={(e) =>
                         updateDraftStore({
                           ...store,
                           settings: {
                             ...store.settings,
-                            whatsappNumber: e.target.value,
+                            businessAddress: e.target.value,
                           },
                         })
                       }
+                      placeholder="e.g. New Delhi, India (PAN-India Studio Dispatch)"
                       className="w-full rounded-xl border border-[#DFCFC1] px-3 py-2 text-sm"
                     />
                   </div>

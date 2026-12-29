@@ -8,6 +8,8 @@ export const DEFAULT_STORE_DATA: StoreData = {
       "100% Customizable — add your photos (40–60), favorite memories, inside jokes, and even song lyrics. Let’s turn your memories into a magazine they’ll never forget!! 🎀",
     instagramHandle: "the.memoryedit.in",
     whatsappNumber: "",
+    supportEmail: "thememoryedit.in@gmail.com",
+    businessAddress: "India (PAN-India Studio Dispatch)",
     extraSpreadPrice: 120,
     shippingCharge: 79,
     freeShippingBulkQty: 3,
