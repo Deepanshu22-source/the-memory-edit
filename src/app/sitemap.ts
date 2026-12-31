@@ -5,7 +5,7 @@ export const dynamic = "force-dynamic";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const baseUrl = "https://the-memory-edit.vercel.app";
-  const store = await readStore();
+  const store = await readStore({ includeOrders: false });
 
   const editionEntries: MetadataRoute.Sitemap = store.designs
     .filter((d) => d.active && d.seoSlug)

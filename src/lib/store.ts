@@ -4,12 +4,15 @@ import path from "path";
 import { del, list, put } from "@vercel/blob";
 import { DEFAULT_STORE_DATA } from "@/lib/defaultData";
 import {
+  createNewOrderInNeon,
   ensureNeonSchema,
   findOrdersByMobileOrEmail,
   getOrderFromNeonById,
   getSql,
   hasNeonDatabase,
   normalizePhoneDigits,
+  readCatalogFromNeon,
+  syncCatalogToNeon,
   upsertOrderToNeon,
 } from "@/lib/db";
 import { OrderInquiry, StoreData } from "@/types/store";
@@ -20,7 +23,7 @@ const TMP_STORE_FILE = path.join("/tmp", "the-memory-edit-store.json");
 
 function getBlobStatePrefix(): string {
   const secret =
-    process.env.ADMIN_SESSION_SECRET || "tme-studio-secret-key-2026";
+    process.env.ADMIN_SESSION_SECRET || "local-dev-blob-prefix-secret";
   const hash = crypto
     .createHmac("sha256", secret)
     .update("tme-blob-store-v1")
@@ -35,7 +38,7 @@ function hasVercelBlob(): boolean {
 
 function mergeWithDefaults(partial: Partial<StoreData>): StoreData {
   const mergedDesigns = (
-    Array.isArray(partial.designs)
+    Array.isArray(partial.designs) && partial.designs.length > 0
       ? partial.designs
       : DEFAULT_STORE_DATA.designs
   ).map((d) => {
@@ -59,18 +62,21 @@ function mergeWithDefaults(partial: Partial<StoreData>): StoreData {
       ...(partial.promoBanner || {}),
     },
     designs: mergedDesigns,
-    packages: Array.isArray(partial.packages)
-      ? partial.packages
-      : DEFAULT_STORE_DATA.packages,
-    addons: Array.isArray(partial.addons)
-      ? partial.addons
-      : DEFAULT_STORE_DATA.addons,
+    packages:
+      Array.isArray(partial.packages) && partial.packages.length > 0
+        ? partial.packages
+        : DEFAULT_STORE_DATA.packages,
+    addons:
+      Array.isArray(partial.addons) && partial.addons.length > 0
+        ? partial.addons
+        : DEFAULT_STORE_DATA.addons,
     coupons: Array.isArray(partial.coupons)
       ? partial.coupons
       : DEFAULT_STORE_DATA.coupons,
-    testimonials: Array.isArray(partial.testimonials)
-      ? partial.testimonials
-      : DEFAULT_STORE_DATA.testimonials,
+    testimonials:
+      Array.isArray(partial.testimonials) && partial.testimonials.length > 0
+        ? partial.testimonials
+        : DEFAULT_STORE_DATA.testimonials,
     orders: (Array.isArray(partial.orders)
       ? partial.orders
       : DEFAULT_STORE_DATA.orders
@@ -135,29 +141,37 @@ async function readLegacyBlobOrLocalStore(): Promise<StoreData> {
   return structuredClone(DEFAULT_STORE_DATA);
 }
 
-export async function readStore(): Promise<StoreData> {
-  // 1. Primary Cloud Relational Database: Neon PostgreSQL
+/**
+ * Reads the normalized catalog (`tme_store_settings`, `tme_products`, `tme_packages`,
+ * `tme_addons`, `tme_coupons`, `tme_testimonials`) + `tme_orders` from Neon PostgreSQL.
+ */
+export async function readStore(options?: {
+  includeOrders?: boolean;
+}): Promise<StoreData> {
+  const includeOrders = options?.includeOrders ?? true;
+
   if (hasNeonDatabase()) {
     try {
       await ensureNeonSchema();
       const sql = getSql();
 
-      const configRows = await sql`
-        SELECT payload FROM tme_catalog_config WHERE id = 'primary' LIMIT 1
-      `;
+      const [catalogPayload, orderRows] = await Promise.all([
+        readCatalogFromNeon(),
+        includeOrders
+          ? sql`SELECT payload FROM tme_orders ORDER BY created_at DESC`
+          : Promise.resolve([]),
+      ]);
 
-      if (!configRows || configRows.length === 0) {
-        // First boot on Neon: auto-migrate existing Blob/local data seamlessly
+      if (!catalogPayload) {
+        // Seed normalized tables on first boot
         const seed = await readLegacyBlobOrLocalStore();
         await writeStore(seed);
         return seed;
       }
 
-      const catalogPayload = configRows[0].payload as Omit<StoreData, "orders">;
-      const orderRows = await sql`
-        SELECT payload FROM tme_orders ORDER BY created_at DESC
-      `;
-      const orders = orderRows.map((r) => r.payload as OrderInquiry);
+      const orders = includeOrders
+        ? orderRows.map((r) => r.payload as OrderInquiry)
+        : [];
 
       return mergeWithDefaults({
         ...catalogPayload,
@@ -168,23 +182,24 @@ export async function readStore(): Promise<StoreData> {
     }
   }
 
-  // 2. Fallback Cloud/Local Persistence
   return readLegacyBlobOrLocalStore();
 }
 
+/**
+ * Writes normalized catalog tables + orders cleanly into Neon PostgreSQL.
+ */
 export async function writeStore(
   nextData: StoreData,
-  options?: { pruneDeletedOrders?: boolean }
+  options?: { pruneDeletedOrders?: boolean; skipOrders?: boolean }
 ): Promise<StoreData> {
   const normalized = mergeWithDefaults(nextData);
 
-  // 1. Primary Cloud Relational Database: Neon PostgreSQL
   if (hasNeonDatabase()) {
     try {
       await ensureNeonSchema();
       const sql = getSql();
 
-      const catalogOnly: Omit<StoreData, "orders"> = {
+      await syncCatalogToNeon({
         settings: normalized.settings,
         promoBanner: normalized.promoBanner,
         designs: normalized.designs,
@@ -192,27 +207,20 @@ export async function writeStore(
         addons: normalized.addons,
         coupons: normalized.coupons,
         testimonials: normalized.testimonials,
-      };
-      const catalogJson = JSON.stringify(catalogOnly);
+      });
 
-      await sql`
-        INSERT INTO tme_catalog_config (id, payload, updated_at)
-        VALUES ('primary', ${catalogJson}::jsonb, NOW())
-        ON CONFLICT (id) DO UPDATE SET
-          payload = EXCLUDED.payload,
-          updated_at = NOW()
-      `;
+      if (!options?.skipOrders) {
+        for (const ord of normalized.orders) {
+          await upsertOrderToNeon(ord);
+        }
 
-      for (const ord of normalized.orders) {
-        await upsertOrderToNeon(ord);
-      }
-
-      if (options?.pruneDeletedOrders && normalized.orders.length > 0) {
-        const keepIds = normalized.orders.map((o) => o.id);
-        await sql`
-          DELETE FROM tme_orders
-          WHERE NOT (id = ANY(${keepIds}))
-        `;
+        if (options?.pruneDeletedOrders && normalized.orders.length > 0) {
+          const keepIds = normalized.orders.map((o) => o.id);
+          await sql`
+            DELETE FROM tme_orders
+            WHERE NOT (id = ANY(${keepIds}))
+          `;
+        }
       }
 
       return normalized;
@@ -221,7 +229,7 @@ export async function writeStore(
     }
   }
 
-  // 2. Fallback Cloud Persistence: Vercel Blob
+  // Fallback Cloud Persistence: Vercel Blob
   if (hasVercelBlob()) {
     try {
       const prefix = getBlobStatePrefix();
@@ -253,7 +261,7 @@ export async function writeStore(
     }
   }
 
-  // 3. Local Dev JSON Persistence
+  // Local Dev JSON Persistence
   try {
     await fs.mkdir(/*turbopackIgnore: true*/ LOCAL_DATA_DIR, {
       recursive: true,
@@ -275,8 +283,31 @@ export async function writeStore(
 }
 
 /**
- * Atomically saves or updates a single customer order + customer profile row
- * in Neon PostgreSQL without touching unrelated concurrent orders.
+ * Strictly creates a NEW customer order (collision-safe & idempotent; never overwrites an existing order).
+ */
+export async function createSingleOrder(
+  order: OrderInquiry,
+  idempotencyKey?: string
+): Promise<{ order: OrderInquiry; deduplicated: boolean }> {
+  if (hasNeonDatabase()) {
+    return createNewOrderInNeon(order, idempotencyKey);
+  }
+
+  const store = await readStore();
+  let finalOrder = structuredClone(order);
+  if (store.orders.some((o) => o.id.toUpperCase() === finalOrder.id.toUpperCase())) {
+    finalOrder = {
+      ...finalOrder,
+      id: `TME-${1001 + store.orders.length + 1}`,
+    };
+  }
+  store.orders = [finalOrder, ...store.orders];
+  await writeStore(store);
+  return { order: finalOrder, deduplicated: false };
+}
+
+/**
+ * Updates an already-authenticated / existing customer order in Neon PostgreSQL.
  */
 export async function saveSingleOrder(order: OrderInquiry): Promise<void> {
   if (hasNeonDatabase()) {

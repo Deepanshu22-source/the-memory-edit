@@ -1,32 +1,63 @@
 import { NextRequest, NextResponse } from "next/server";
+import {
+  apiErrorResponse,
+  checkRateLimit,
+  extractClientIp,
+  generateRequestId,
+  sanitizeText,
+} from "@/lib/security";
 import { lookupOrdersByContact, readStore } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(req: NextRequest) {
+  const requestId = generateRequestId();
+  const ip = extractClientIp(req);
+
+  const rl = await checkRateLimit({
+    bucket: "order_lookup",
+    identifier: ip,
+    maxHits: 18,
+    windowSeconds: 600, // max 18 lookups per 10 mins per IP to prevent contact enumeration
+  });
+
+  if (!rl.allowed) {
+    return apiErrorResponse(
+      "Too many order searches right now. Please wait a few minutes and try again.",
+      429,
+      "RATE_LIMITED",
+      requestId,
+      rl.retryAfterSeconds
+    );
+  }
+
   try {
     const body = await req.json();
-    const contact = String(body.contact || "").trim();
+    const contact = sanitizeText(body.contact, 160);
 
     if (!contact) {
-      return NextResponse.json(
-        { error: "Please enter your 10-digit mobile number or email ID." },
-        { status: 400 }
+      return apiErrorResponse(
+        "Please enter your 10-digit mobile number or email ID.",
+        400,
+        "VALIDATION_ERROR",
+        requestId
       );
     }
 
     const isEmail = contact.includes("@");
     const digits = contact.replace(/\D/g, "");
     if (!isEmail && digits.length < 10) {
-      return NextResponse.json(
-        { error: "Enter a valid 10-digit mobile number or email address." },
-        { status: 400 }
+      return apiErrorResponse(
+        "Enter a valid 10-digit mobile number or email address.",
+        400,
+        "VALIDATION_ERROR",
+        requestId
       );
     }
 
     const [orders, store] = await Promise.all([
       lookupOrdersByContact(contact),
-      readStore(),
+      readStore({ includeOrders: false }),
     ]);
 
     const results = orders.map((ord) => {
@@ -52,14 +83,21 @@ export async function POST(req: NextRequest) {
     });
 
     return NextResponse.json(
-      { orders: results },
-      { headers: { "Cache-Control": "no-store, max-age=0" } }
+      { orders: results, requestId },
+      {
+        headers: {
+          "Cache-Control": "no-store, max-age=0",
+          "X-Request-Id": requestId,
+        },
+      }
     );
   } catch (err) {
     console.error("Order lookup failed:", err);
-    return NextResponse.json(
-      { error: "Unable to search orders right now." },
-      { status: 500 }
+    return apiErrorResponse(
+      "Unable to search orders right now.",
+      500,
+      "INTERNAL_ERROR",
+      requestId
     );
   }
 }

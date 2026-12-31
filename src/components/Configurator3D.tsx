@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -157,6 +157,9 @@ function Configurator3DInner({
   const [copiedBrief, setCopiedBrief] = useState(false);
   const [wizardStep, setWizardStep] = useState<1 | 2 | 3 | 4>(1);
   const [mobile3DOpen, setMobile3DOpen] = useState(false);
+  const idempotencyKeyRef = useRef<string>(
+    `idem-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
+  );
 
   const goToStep = (step: 1 | 2 | 3 | 4) => {
     setWizardStep(step);
@@ -603,12 +606,17 @@ function Configurator3DInner({
     setSubmitting(true);
 
     try {
+      const idemKey = idempotencyKeyRef.current;
       const res = await fetch("/api/orders", {
         method: "POST",
         keepalive: true,
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          "X-Idempotency-Key": idemKey,
+        },
         body: JSON.stringify({
           orderId: generatedOrderId,
+          idempotencyKey: idemKey,
           customerName: trimmedName,
           phone: trimmedPhone,
           email: trimmedEmail,
@@ -646,6 +654,9 @@ function Configurator3DInner({
 
       onOrderCreated?.(savedOrder, activeDesign?.coverImage);
       setConfirmedOrder(savedOrder);
+      idempotencyKeyRef.current = `idem-${Date.now()}-${Math.random()
+        .toString(36)
+        .slice(2, 10)}`;
       setRedirectingToIg(true);
 
       const igDmUrl = getInstagramDmUrl(savedOrder, finalDmMessage);

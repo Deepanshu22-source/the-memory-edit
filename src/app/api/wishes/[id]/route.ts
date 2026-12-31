@@ -1,17 +1,36 @@
 import { revalidatePath } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
+import { appendFriendWishAtomic } from "@/lib/db";
 import { sendOwnerNotification } from "@/lib/notifications";
+import {
+  apiErrorResponse,
+  checkRateLimit,
+  extractClientIp,
+  generateRequestId,
+  sanitizeText,
+  validateHttpUrl,
+  writeAuditLog,
+} from "@/lib/security";
 import { getSingleOrder, readStore, saveSingleOrder } from "@/lib/store";
 
 export async function GET(
   _req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
+  const requestId = generateRequestId();
   const { id } = await context.params;
-  const [order, store] = await Promise.all([getSingleOrder(id), readStore()]);
+  const [order, store] = await Promise.all([
+    getSingleOrder(id),
+    readStore({ includeOrders: false }),
+  ]);
 
   if (!order) {
-    return NextResponse.json({ error: "Magazine project not found" }, { status: 404 });
+    return apiErrorResponse(
+      "Magazine project not found",
+      404,
+      "NOT_FOUND",
+      requestId
+    );
   }
 
   const firstName = order.customerName.split(" ")[0] || order.customerName;
@@ -27,8 +46,14 @@ export async function GET(
       },
       brandName: store.settings.brandName,
       instagramHandle: store.settings.instagramHandle,
+      requestId,
     },
-    { headers: { "Cache-Control": "no-store, max-age=0" } }
+    {
+      headers: {
+        "Cache-Control": "no-store, max-age=0",
+        "X-Request-Id": requestId,
+      },
+    }
   );
 }
 
@@ -36,36 +61,83 @@ export async function POST(
   req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
-  const { id } = await context.params;
-  const body = await req.json();
-  const [order, store] = await Promise.all([getSingleOrder(id), readStore()]);
+  const requestId = generateRequestId();
+  const ip = extractClientIp(req);
 
-  if (!order) {
-    return NextResponse.json({ error: "Magazine project not found" }, { status: 404 });
+  const rl = await checkRateLimit({
+    bucket: "friend_wish",
+    identifier: ip,
+    maxHits: 20,
+    windowSeconds: 600,
+  });
+
+  if (!rl.allowed) {
+    return apiErrorResponse(
+      "Too many wishes submitted right now. Please wait a few minutes.",
+      429,
+      "RATE_LIMITED",
+      requestId,
+      rl.retryAfterSeconds
+    );
   }
 
-  const senderName = String(body.senderName || "").trim();
-  const relation = String(body.relation || "").trim();
-  const message = String(body.message || "").trim();
+  const { id } = await context.params;
+  const body = await req.json();
+  const [order, store] = await Promise.all([
+    getSingleOrder(id),
+    readStore({ includeOrders: false }),
+  ]);
+
+  if (!order) {
+    return apiErrorResponse(
+      "Magazine project not found",
+      404,
+      "NOT_FOUND",
+      requestId
+    );
+  }
+
+  const senderName = sanitizeText(body.senderName, 80);
+  const relation = sanitizeText(body.relation, 60) || "Loved One";
+  const message = sanitizeText(body.message, 1500, true);
 
   if (!senderName || !message) {
-    return NextResponse.json(
-      { error: "Please enter your name and heartfelt message." },
-      { status: 400 }
+    return apiErrorResponse(
+      "Please enter your name and heartfelt message.",
+      400,
+      "VALIDATION_ERROR",
+      requestId
     );
   }
 
   const newWish = {
-    id: `fw-${Date.now()}`,
+    id: `fw-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     createdAt: new Date().toISOString(),
     senderName,
-    relation: relation || "Loved One",
+    relation,
     message,
-    photoUrl: body.photoUrl ? String(body.photoUrl) : undefined,
+    photoUrl: validateHttpUrl(body.photoUrl),
   };
 
-  order.friendWishes = [...(order.friendWishes || []), newWish];
-  await saveSingleOrder(order);
+  // Atomic SQL insert into tme_order_wishes + atomic JSONB append (zero lost wishes under concurrent submissions!)
+  const atomicCount = await appendFriendWishAtomic(order.id, newWish);
+  let wishCount = atomicCount;
+
+  if (wishCount === null) {
+    order.friendWishes = [...(order.friendWishes || []), newWish];
+    await saveSingleOrder(order);
+    wishCount = order.friendWishes.length;
+  }
+
+  await writeAuditLog({
+    actorType: "customer",
+    actorId: senderName,
+    action: "order.friend_wish_added",
+    entityType: "order",
+    entityId: order.id,
+    ipAddress: ip,
+  });
+
   revalidatePath(`/wish/${order.id}`);
   revalidatePath(`/order/${order.id}`);
 
@@ -75,13 +147,17 @@ export async function POST(
     [
       `💌 *From:* ${senderName} (${newWish.relation})`,
       `🎉 *For:* ${order.customerName}'s ${order.occasion}`,
-      `📝 *Total Wishes Collected:* ${order.friendWishes.length}`,
+      `📝 *Total Wishes Collected:* ${wishCount}`,
     ],
     req.nextUrl.origin
   ).catch(() => {});
 
-  return NextResponse.json({
-    success: true,
-    wishCount: order.friendWishes.length,
-  });
+  return NextResponse.json(
+    {
+      success: true,
+      wishCount,
+      requestId,
+    },
+    { headers: { "X-Request-Id": requestId } }
+  );
 }

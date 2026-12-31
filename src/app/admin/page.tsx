@@ -57,7 +57,28 @@ import TmeSeal from "@/components/TmeSeal";
 type AdminSection = "orders" | "products" | "pricing" | "offers" | "settings";
 type OrderDetailTab = "shipping" | "media" | "proof";
 type DesignModalTab = "basics" | "style" | "spreads";
-type SettingsSubTab = "general" | "payments" | "reviews";
+type SettingsSubTab = "general" | "payments" | "reviews" | "database";
+
+interface AdminDbHealth {
+  status: string;
+  database: string;
+  engine: string;
+  schemaVersion: string;
+  tableCount: number;
+  latencyMs: number;
+  totalRevenueInr?: number;
+  tables?: Record<string, number>;
+  recentAuditLogs?: {
+    id: number;
+    createdAt: string;
+    actorType: string;
+    actorId: string;
+    action: string;
+    entityType: string;
+    entityId: string | null;
+    ipAddress: string | null;
+  }[];
+}
 
 const ORDER_STATUS_META: Record<
   OrderStatus,
@@ -163,6 +184,31 @@ export default function AdminDashboardPage() {
   // Settings sub-tab
   const [settingsTab, setSettingsTab] = useState<SettingsSubTab>("general");
   const [testingAlert, setTestingAlert] = useState(false);
+  const [dbHealth, setDbHealth] = useState<AdminDbHealth | null>(null);
+  const [loadingHealth, setLoadingHealth] = useState(false);
+
+  const fetchDbHealth = useCallback(async () => {
+    setLoadingHealth(true);
+    try {
+      const res = await fetch("/api/health", { cache: "no-store" });
+      if (res.ok) {
+        const data = (await res.json()) as AdminDbHealth;
+        setDbHealth(data);
+      }
+    } finally {
+      setLoadingHealth(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (
+      authenticated &&
+      activeSection === "settings" &&
+      settingsTab === "database"
+    ) {
+      fetchDbHealth();
+    }
+  }, [authenticated, activeSection, settingsTab, fetchDbHealth]);
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -2055,7 +2101,7 @@ export default function AdminDashboardPage() {
           {activeSection === "settings" && (
             <div className="space-y-4">
               {/* Sub-Tab Switcher */}
-              <div className="inline-flex rounded-xl bg-white border border-[#E7D9CC] p-1">
+              <div className="inline-flex flex-wrap rounded-xl bg-white border border-[#E7D9CC] p-1 gap-0.5">
                 {(
                   [
                     { id: "general", label: "Store & Weekly Slots" },
@@ -2064,6 +2110,7 @@ export default function AdminDashboardPage() {
                       id: "reviews",
                       label: `Reviews (${store.testimonials.length})`,
                     },
+                    { id: "database", label: "Database & Audit" },
                   ] as const
                 ).map((t) => (
                   <button
@@ -2549,6 +2596,125 @@ export default function AdminDashboardPage() {
                         </div>
                       </div>
                     ))}
+                  </div>
+                </div>
+              )}
+
+              {settingsTab === "database" && (
+                <div className="space-y-4 max-w-4xl">
+                  <div className="rounded-2xl bg-white border border-[#E7D9CC] p-4 sm:p-6 space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div className="flex items-center gap-2.5">
+                        <span className="h-10 w-10 rounded-xl bg-[#FAF1F2] text-[#5B1924] flex items-center justify-center">
+                          <Database className="w-5 h-5" />
+                        </span>
+                        <div>
+                          <h2 className="font-serif-editorial text-2xl font-semibold leading-tight">
+                            Neon PostgreSQL Relational Engine
+                          </h2>
+                          <p className="text-xs text-[#6B5A5E]">
+                            {dbHealth
+                              ? `${dbHealth.engine} • Schema ${dbHealth.schemaVersion} • Ping ${dbHealth.latencyMs} ms`
+                              : "Checking live database telemetry..."}
+                          </p>
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={fetchDbHealth}
+                        disabled={loadingHealth}
+                        className="inline-flex items-center gap-1.5 rounded-full border border-[#DFCFC1] bg-[#FAF6F0] px-3.5 py-1.5 text-xs font-bold text-[#5B1924]"
+                      >
+                        <RefreshCw
+                          className={`w-3.5 h-3.5 ${
+                            loadingHealth ? "animate-spin" : ""
+                          }`}
+                        />
+                        Refresh Telemetry
+                      </button>
+                    </div>
+
+                    {dbHealth?.tables && (
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                        {Object.entries(dbHealth.tables).map(([tbl, count]) => (
+                          <div
+                            key={tbl}
+                            className="rounded-xl bg-[#FAF7F3] border border-[#E7D9CC] px-3 py-2.5"
+                          >
+                            <p className="text-[10.5px] font-mono text-[#6B5A5E] truncate">
+                              {tbl}
+                            </p>
+                            <p className="text-lg font-bold text-[#1F191B] mt-0.5">
+                              {count}{" "}
+                              <span className="text-[10px] font-normal text-[#7A666A]">
+                                {count === 1 ? "row" : "rows"}
+                              </span>
+                            </p>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="rounded-2xl bg-white border border-[#E7D9CC] p-4 sm:p-6 space-y-3">
+                    <h3 className="font-serif-editorial text-xl font-semibold">
+                      Immutable Security &amp; Admin Audit Trail
+                    </h3>
+                    {!dbHealth?.recentAuditLogs?.length ? (
+                      <p className="text-xs text-[#6B5A5E]">
+                        No audit events recorded yet. Actions such as logins,
+                        price updates, order placements, and proof approvals
+                        appear here automatically.
+                      </p>
+                    ) : (
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-left text-xs">
+                          <thead>
+                            <tr className="border-b border-[#EFE3D7] text-[10px] uppercase tracking-wider text-[#7A666A]">
+                              <th className="py-2 pr-3">Time</th>
+                              <th className="py-2 pr-3">Actor</th>
+                              <th className="py-2 pr-3">Action</th>
+                              <th className="py-2 pr-3">Target</th>
+                              <th className="py-2">IP</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-[#F4EAE0]">
+                            {dbHealth.recentAuditLogs.map((log) => (
+                              <tr key={log.id}>
+                                <td className="py-2 pr-3 whitespace-nowrap text-[#6B5A5E]">
+                                  {new Date(log.createdAt).toLocaleString(
+                                    "en-IN",
+                                    {
+                                      day: "2-digit",
+                                      month: "short",
+                                      hour: "2-digit",
+                                      minute: "2-digit",
+                                    }
+                                  )}
+                                </td>
+                                <td className="py-2 pr-3 font-semibold text-[#1F191B]">
+                                  <span className="uppercase text-[9px] rounded bg-[#FAF1F2] text-[#5B1924] px-1.5 py-0.5 mr-1">
+                                    {log.actorType}
+                                  </span>
+                                  {log.actorId}
+                                </td>
+                                <td className="py-2 pr-3 font-mono text-[11px] text-[#5B1924]">
+                                  {log.action}
+                                </td>
+                                <td className="py-2 pr-3 text-[#4E3E42]">
+                                  {log.entityType}
+                                  {log.entityId ? ` (${log.entityId})` : ""}
+                                </td>
+                                <td className="py-2 font-mono text-[10.5px] text-[#7A666A]">
+                                  {log.ipAddress || "—"}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
                   </div>
                 </div>
               )}

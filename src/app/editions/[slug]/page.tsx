@@ -23,7 +23,7 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const store = await readStore();
+  const store = await readStore({ includeOrders: false });
   const design = store.designs.find(
     (d) => d.active && (d.seoSlug === slug || d.id === slug)
   );
@@ -55,7 +55,7 @@ export default async function EditionSeoLandingPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const store = await readStore();
+  const store = await readStore({ includeOrders: false });
   const design = store.designs.find(
     (d) => d.active && (d.seoSlug === slug || d.id === slug)
   );

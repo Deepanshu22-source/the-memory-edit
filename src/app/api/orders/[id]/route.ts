@@ -1,15 +1,31 @@
 import { revalidatePath } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
 import { isAdminAuthenticated } from "@/lib/adminAuth";
+import { appendProofFeedbackAtomic } from "@/lib/db";
 import { sendOwnerNotification } from "@/lib/notifications";
+import {
+  apiErrorResponse,
+  checkRateLimit,
+  clearRateLimit,
+  extractClientIp,
+  generateRequestId,
+  sanitizeText,
+  validateHttpUrl,
+  writeAuditLog,
+} from "@/lib/security";
 import { getSingleOrder, readStore, saveSingleOrder } from "@/lib/store";
-import { CustomerUploadedPhoto, OrderInquiry } from "@/types/store";
+import {
+  CustomerUploadedPhoto,
+  OrderInquiry,
+  ProofFeedbackItem,
+} from "@/types/store";
 
 function checkOrderPin(order: OrderInquiry, pin?: string | null): boolean {
   if (!pin) return false;
   const digits = order.phone.replace(/\D/g, "");
   const expected = digits.slice(-4);
-  return expected.length > 0 && pin.replace(/\D/g, "") === expected;
+  const candidate = pin.replace(/\D/g, "");
+  return expected.length === 4 && candidate === expected;
 }
 
 function toPublicSummary(order: OrderInquiry, unlocked: boolean) {
@@ -48,7 +64,6 @@ function toPublicSummary(order: OrderInquiry, unlocked: boolean) {
     trackingNumber: unlocked ? order.trackingNumber : undefined,
     trackingUrl: unlocked ? order.trackingUrl : undefined,
     unlocked,
-    // Protected private vault data (only returned when unlocked by 4-digit phone PIN or Admin session)
     uploadedPhotos: unlocked ? order.uploadedPhotos || [] : [],
     proofPages: unlocked ? order.proofPages || [] : [],
     proofFeedback: unlocked ? order.proofFeedback || [] : [],
@@ -63,16 +78,44 @@ export async function GET(
   req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
+  const requestId = generateRequestId();
+  const ip = extractClientIp(req);
   const { id } = await context.params;
-  const [order, store] = await Promise.all([getSingleOrder(id), readStore()]);
+  const [order, store] = await Promise.all([
+    getSingleOrder(id),
+    readStore({ includeOrders: false }),
+  ]);
 
   if (!order) {
-    return NextResponse.json({ error: "Order not found" }, { status: 404 });
+    return apiErrorResponse("Order not found", 404, "NOT_FOUND", requestId);
   }
 
   const adminAuthed = await isAdminAuthenticated();
   const pin = req.nextUrl.searchParams.get("pin");
-  const unlocked = adminAuthed || checkOrderPin(order, pin);
+
+  let unlocked = adminAuthed;
+  if (!unlocked && pin) {
+    const bucketId = `${ip}:${order.id}`;
+    const rl = await checkRateLimit({
+      bucket: "order_pin_unlock",
+      identifier: bucketId,
+      maxHits: 8,
+      windowSeconds: 900,
+    });
+    if (!rl.allowed) {
+      return apiErrorResponse(
+        "Too many incorrect PIN attempts. Please wait 15 minutes and try again.",
+        429,
+        "RATE_LIMITED",
+        requestId,
+        rl.retryAfterSeconds
+      );
+    }
+    if (checkOrderPin(order, pin)) {
+      unlocked = true;
+      await clearRateLimit("order_pin_unlock", bucketId);
+    }
+  }
 
   return NextResponse.json(
     {
@@ -85,8 +128,14 @@ export async function GET(
         upiPayeeName: store.settings.upiPayeeName,
         slotAdvanceAmount: store.settings.slotAdvanceAmount,
       },
+      requestId,
     },
-    { headers: { "Cache-Control": "no-store, max-age=0" } }
+    {
+      headers: {
+        "Cache-Control": "no-store, max-age=0",
+        "X-Request-Id": requestId,
+      },
+    }
   );
 }
 
@@ -94,42 +143,83 @@ export async function POST(
   req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
+  const requestId = generateRequestId();
+  const ip = extractClientIp(req);
   const { id } = await context.params;
   const body = await req.json();
-  const [order, store] = await Promise.all([getSingleOrder(id), readStore()]);
+  const [order, store] = await Promise.all([
+    getSingleOrder(id),
+    readStore({ includeOrders: false }),
+  ]);
 
   if (!order) {
-    return NextResponse.json({ error: "Order not found" }, { status: 404 });
+    return apiErrorResponse("Order not found", 404, "NOT_FOUND", requestId);
   }
 
   const adminAuthed = await isAdminAuthenticated();
   const pin = String(body.pin || "");
-  if (!adminAuthed && !checkOrderPin(order, pin)) {
-    return NextResponse.json(
-      { error: "Please enter the last 4 digits of your phone number to unlock." },
-      { status: 403 }
-    );
+
+  if (!adminAuthed) {
+    const bucketId = `${ip}:${order.id}`;
+    const rl = await checkRateLimit({
+      bucket: "order_pin_unlock",
+      identifier: bucketId,
+      maxHits: 8,
+      windowSeconds: 900,
+    });
+    if (!rl.allowed) {
+      return apiErrorResponse(
+        "Too many incorrect PIN attempts. Please wait 15 minutes and try again.",
+        429,
+        "RATE_LIMITED",
+        requestId,
+        rl.retryAfterSeconds
+      );
+    }
+    if (!checkOrderPin(order, pin)) {
+      return apiErrorResponse(
+        "Please enter the last 4 digits of your phone number to unlock.",
+        403,
+        "FORBIDDEN",
+        requestId
+      );
+    }
+    await clearRateLimit("order_pin_unlock", bucketId);
   }
 
-  const action = String(body.action || "");
+  const action = sanitizeText(body.action, 40);
+  let updatedOrder: OrderInquiry = order;
 
   if (action === "add_photos") {
     const incoming: CustomerUploadedPhoto[] = Array.isArray(body.photos)
       ? body.photos
           .filter((p: CustomerUploadedPhoto) => p && typeof p.url === "string")
           .map((p: CustomerUploadedPhoto, i: number) => ({
-            id: p.id || `ph-${Date.now()}-${i}`,
-            url: String(p.url),
-            name: String(p.name || `photo-${i + 1}.jpg`),
-            caption: p.caption ? String(p.caption).trim() : undefined,
+            id: sanitizeText(p.id, 64) || `ph-${Date.now()}-${i}`,
+            url: validateHttpUrl(p.url) || "",
+            name: sanitizeText(p.name, 120) || `photo-${i + 1}.jpg`,
+            caption: sanitizeText(p.caption, 240) || undefined,
             uploadedAt: new Date().toISOString(),
           }))
+          .filter((p: CustomerUploadedPhoto) => Boolean(p.url))
       : [];
 
     order.uploadedPhotos = [...(order.uploadedPhotos || []), ...incoming].slice(
       0,
       80
     );
+    await saveSingleOrder(order);
+    updatedOrder = order;
+
+    await writeAuditLog({
+      actorType: adminAuthed ? "admin" : "customer",
+      actorId: order.id,
+      action: "order.photos_added",
+      entityType: "order",
+      entityId: order.id,
+      ipAddress: ip,
+      metadata: { addedCount: incoming.length },
+    });
 
     sendOwnerNotification(
       store.settings,
@@ -141,15 +231,31 @@ export async function POST(
       req.nextUrl.origin
     ).catch(() => {});
   } else if (action === "upload_payment") {
-    if (body.paymentScreenshotUrl) {
-      order.paymentScreenshotUrl = String(body.paymentScreenshotUrl);
+    const validShot = validateHttpUrl(body.paymentScreenshotUrl);
+    if (validShot) {
+      order.paymentScreenshotUrl = validShot;
     }
     if (body.paymentUtr) {
-      order.paymentUtr = String(body.paymentUtr).trim();
+      order.paymentUtr = sanitizeText(body.paymentUtr, 64);
     }
-    if (body.paymentOption) {
+    if (
+      body.paymentOption === "slot_advance" ||
+      body.paymentOption === "full_upi"
+    ) {
       order.paymentOption = body.paymentOption;
     }
+    await saveSingleOrder(order);
+    updatedOrder = order;
+
+    await writeAuditLog({
+      actorType: adminAuthed ? "admin" : "customer",
+      actorId: order.id,
+      action: "order.payment_submitted",
+      entityType: "order",
+      entityId: order.id,
+      ipAddress: ip,
+      metadata: { paymentUtr: order.paymentUtr },
+    });
 
     sendOwnerNotification(
       store.settings,
@@ -162,25 +268,50 @@ export async function POST(
       req.nextUrl.origin
     ).catch(() => {});
   } else if (action === "proof_feedback") {
-    const comment = String(body.comment || "").trim();
+    const comment = sanitizeText(body.comment, 1200, true);
     if (!comment) {
-      return NextResponse.json(
-        { error: "Please write your revision note." },
-        { status: 400 }
+      return apiErrorResponse(
+        "Please write your revision note.",
+        400,
+        "VALIDATION_ERROR",
+        requestId
       );
     }
-    const pageNumber = body.pageNumber ? Number(body.pageNumber) : undefined;
-    order.proofFeedback = [
-      ...(order.proofFeedback || []),
-      {
-        id: `fb-${Date.now()}`,
-        createdAt: new Date().toISOString(),
-        author: "client",
-        pageNumber,
-        comment,
-      },
-    ];
-    order.proofStatus = "changes_requested";
+    const pageNumber = body.pageNumber
+      ? Math.max(1, Math.min(200, Math.floor(Number(body.pageNumber))))
+      : undefined;
+    const fbItem: ProofFeedbackItem = {
+      id: `fb-${Date.now()}`,
+      createdAt: new Date().toISOString(),
+      author: "client",
+      pageNumber,
+      comment,
+    };
+
+    const atomicResult = await appendProofFeedbackAtomic(
+      order.id,
+      order.customerName,
+      fbItem,
+      "changes_requested"
+    );
+    if (atomicResult) {
+      updatedOrder = atomicResult;
+    } else {
+      order.proofFeedback = [...(order.proofFeedback || []), fbItem];
+      order.proofStatus = "changes_requested";
+      await saveSingleOrder(order);
+      updatedOrder = order;
+    }
+
+    await writeAuditLog({
+      actorType: "customer",
+      actorId: order.id,
+      action: "order.proof_revision_requested",
+      entityType: "order",
+      entityId: order.id,
+      ipAddress: ip,
+      metadata: { pageNumber },
+    });
 
     sendOwnerNotification(
       store.settings,
@@ -193,16 +324,36 @@ export async function POST(
       req.nextUrl.origin
     ).catch(() => {});
   } else if (action === "approve_proof") {
-    order.proofStatus = "approved_for_print";
-    order.proofFeedback = [
-      ...(order.proofFeedback || []),
-      {
-        id: `fb-${Date.now()}`,
-        createdAt: new Date().toISOString(),
-        author: "client",
-        comment: "✅ Approved 3D proof for final printing!",
-      },
-    ];
+    const fbItem: ProofFeedbackItem = {
+      id: `fb-${Date.now()}`,
+      createdAt: new Date().toISOString(),
+      author: "client",
+      comment: "✅ Approved 3D proof for final printing!",
+    };
+
+    const atomicResult = await appendProofFeedbackAtomic(
+      order.id,
+      order.customerName,
+      fbItem,
+      "approved_for_print"
+    );
+    if (atomicResult) {
+      updatedOrder = atomicResult;
+    } else {
+      order.proofStatus = "approved_for_print";
+      order.proofFeedback = [...(order.proofFeedback || []), fbItem];
+      await saveSingleOrder(order);
+      updatedOrder = order;
+    }
+
+    await writeAuditLog({
+      actorType: "customer",
+      actorId: order.id,
+      action: "order.proof_approved",
+      entityType: "order",
+      entityId: order.id,
+      ipAddress: ip,
+    });
 
     sendOwnerNotification(
       store.settings,
@@ -215,14 +366,17 @@ export async function POST(
       req.nextUrl.origin
     ).catch(() => {});
   } else {
-    return NextResponse.json({ error: "Unknown action" }, { status: 400 });
+    return apiErrorResponse("Unknown action", 400, "BAD_ACTION", requestId);
   }
 
-  await saveSingleOrder(order);
   revalidatePath(`/order/${order.id}`);
 
-  return NextResponse.json({
-    success: true,
-    order: toPublicSummary(order, true),
-  });
+  return NextResponse.json(
+    {
+      success: true,
+      order: toPublicSummary(updatedOrder, true),
+      requestId,
+    },
+    { headers: { "X-Request-Id": requestId } }
+  );
 }

@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 };
 
 export default async function ContactPage() {
-  const store = await readStore();
+  const store = await readStore({ includeOrders: false });
   const s = store.settings;
   const email = s.supportEmail || "thememoryedit.in@gmail.com";
   const address = s.businessAddress || "India (PAN-India Studio Dispatch)";

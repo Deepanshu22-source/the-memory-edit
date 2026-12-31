@@ -5,17 +5,15 @@ import {
   isAdminAuthenticated,
   verifyAdminLogin,
 } from "@/lib/adminAuth";
-
-// Simple per-instance brute-force rate limiter (max 5 failed attempts per 10 mins per IP)
-const failedAttempts = new Map<string, { count: number; resetAt: number }>();
-
-function getClientIp(req: NextRequest): string {
-  return (
-    req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    req.headers.get("x-real-ip") ||
-    "unknown"
-  );
-}
+import {
+  apiErrorResponse,
+  checkRateLimit,
+  clearRateLimit,
+  extractClientIp,
+  generateRequestId,
+  sanitizeText,
+  writeAuditLog,
+} from "@/lib/security";
 
 export async function GET() {
   const authenticated = await isAdminAuthenticated();
@@ -26,49 +24,78 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
-  const ip = getClientIp(req);
-  const now = Date.now();
-  const entry = failedAttempts.get(ip);
+  const requestId = generateRequestId();
+  const ip = extractClientIp(req);
 
-  if (entry && now < entry.resetAt && entry.count >= 5) {
-    return NextResponse.json(
-      {
-        error:
-          "Too many failed login attempts. Please wait 10 minutes before trying again.",
-      },
-      { status: 429 }
+  const rl = await checkRateLimit({
+    bucket: "admin_login",
+    identifier: ip,
+    maxHits: 5,
+    windowSeconds: 900, // 15 minutes distributed lockout across all Vercel instances
+  });
+
+  if (!rl.allowed) {
+    await writeAuditLog({
+      actorType: "system",
+      actorId: ip,
+      action: "admin.login_rate_limited",
+      entityType: "admin_session",
+      ipAddress: ip,
+    });
+    return apiErrorResponse(
+      "Too many failed login attempts. Please wait 15 minutes before trying again.",
+      429,
+      "RATE_LIMITED",
+      requestId,
+      rl.retryAfterSeconds
     );
   }
 
   try {
     const body = await req.json();
-    const username = String(body.username || "");
-    const password = String(body.password || "");
+    const username = sanitizeText(body.username, 80);
+    const password = String(body.password || "").slice(0, 200);
 
     if (!verifyAdminLogin(username, password)) {
-      const nextCount = entry && now < entry.resetAt ? entry.count + 1 : 1;
-      failedAttempts.set(ip, {
-        count: nextCount,
-        resetAt: now + 10 * 60 * 1000,
+      await writeAuditLog({
+        actorType: "admin",
+        actorId: username || "unknown",
+        action: "admin.login_failed",
+        entityType: "admin_session",
+        ipAddress: ip,
       });
-      // Slow down automated brute-force guessing
-      await new Promise((r) => setTimeout(r, 700));
-      return NextResponse.json(
-        { error: "Invalid studio username or password." },
-        { status: 401 }
+      await new Promise((r) => setTimeout(r, 650));
+      return apiErrorResponse(
+        "Invalid studio username or password.",
+        401,
+        "INVALID_CREDENTIALS",
+        requestId
       );
     }
 
-    failedAttempts.delete(ip);
+    await clearRateLimit("admin_login", ip);
     const token = createSessionToken();
     if (!token) {
-      return NextResponse.json(
-        { error: "Admin credentials are not configured on this server." },
-        { status: 503 }
+      return apiErrorResponse(
+        "Admin credentials are not configured on this server.",
+        503,
+        "SERVER_MISCONFIGURED",
+        requestId
       );
     }
 
-    const res = NextResponse.json({ authenticated: true });
+    await writeAuditLog({
+      actorType: "admin",
+      actorId: username,
+      action: "admin.login_succeeded",
+      entityType: "admin_session",
+      ipAddress: ip,
+    });
+
+    const res = NextResponse.json(
+      { authenticated: true, requestId },
+      { headers: { "X-Request-Id": requestId } }
+    );
     res.cookies.set(ADMIN_COOKIE_NAME, token, {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
@@ -78,11 +105,25 @@ export async function POST(req: NextRequest) {
     });
     return res;
   } catch {
-    return NextResponse.json({ error: "Invalid request" }, { status: 400 });
+    return apiErrorResponse(
+      "Invalid request payload.",
+      400,
+      "BAD_REQUEST",
+      requestId
+    );
   }
 }
 
-export async function DELETE() {
+export async function DELETE(req: NextRequest) {
+  const ip = extractClientIp(req);
+  await writeAuditLog({
+    actorType: "admin",
+    actorId: "studio_admin",
+    action: "admin.logout",
+    entityType: "admin_session",
+    ipAddress: ip,
+  });
+
   const res = NextResponse.json({ authenticated: false });
   res.cookies.set(ADMIN_COOKIE_NAME, "", {
     httpOnly: true,
