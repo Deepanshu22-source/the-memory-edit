@@ -194,14 +194,22 @@ function Configurator3DInner({
 
   useEffect(() => {
     if (!customerProfile) return;
-    setCustomerName((prev) => prev || customerProfile.customerName || "");
-    setPhone((prev) => prev || customerProfile.phone || "");
-    setEmail((prev) => prev || customerProfile.email || "");
-    setAddressLine1((prev) => prev || customerProfile.addressLine1 || "");
-    setAddressLine2((prev) => prev || customerProfile.addressLine2 || "");
-    setPinCode((prev) => prev || customerProfile.pinCode || "");
-    setCity((prev) => prev || customerProfile.city || "");
-    setStateName((prev) => prev || customerProfile.state || "");
+    if (customerProfile.customerName) setCustomerName(customerProfile.customerName);
+    if (customerProfile.phone) setPhone(customerProfile.phone);
+    if (customerProfile.email) setEmail(customerProfile.email);
+    if (customerProfile.addressLine1) setAddressLine1(customerProfile.addressLine1);
+    if (customerProfile.addressLine2 !== undefined) {
+      setAddressLine2(customerProfile.addressLine2);
+    }
+    if (customerProfile.pinCode) {
+      setPinCode(customerProfile.pinCode);
+      const inferred = inferIndiaAddressFromPin(customerProfile.pinCode);
+      setCity(customerProfile.city || inferred.city || "");
+      setStateName(customerProfile.state || inferred.state || "");
+    } else {
+      if (customerProfile.city) setCity(customerProfile.city);
+      if (customerProfile.state) setStateName(customerProfile.state);
+    }
   }, [customerProfile]);
 
   useEffect(() => {
@@ -218,7 +226,7 @@ function Configurator3DInner({
     setPinCode(clean);
     if (clean.length >= 3) {
       const inferred = inferIndiaAddressFromPin(clean);
-      if (inferred.city && !city) setCity(inferred.city);
+      if (inferred.city) setCity(inferred.city);
       if (inferred.state) setStateName(inferred.state);
     }
   };
